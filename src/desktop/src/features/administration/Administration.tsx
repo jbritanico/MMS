@@ -10,6 +10,8 @@ import Roles from "./Roles";
 import DataPurging from "./DataPurging";
 import DataBackup from "./DataBackup";
 import DataBrowser from "./DataBrowser";
+import EmailSender from "./EmailSender";
+import Outbox from "./Outbox";
 import { useCurrentUserPermissionCodes } from "../../lib/useCurrentUserPermissions";
 import { useCurrentUser } from "../../lib/currentUser";
 import SupportViewer from "../support/SupportViewer";
@@ -30,9 +32,11 @@ export type AdminSection =
   | "mri-template"
   | "mrii-template"
   | "mriii-template"
-  | "support-viewer";
+  | "support-viewer"
+  | "email-sender"
+  | "email-outbox";
 
-export type GroupId = "users" | "references" | "data-tools" | "mr-templates" | "diagnostics";
+export type GroupId = "users" | "references" | "data-tools" | "mr-templates" | "email" | "diagnostics";
 
 interface Child {
   id: AdminSection;
@@ -230,6 +234,38 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    id: "email",
+    label: "Email",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M3.5 6.5l8.5 6.5 8.5-6.5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      </svg>
+    ),
+    children: [
+      {
+        id: "email-sender",
+        label: "Email sender",
+        icon: (
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="10" width="16" height="10" rx="2" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+        ),
+      },
+      {
+        id: "email-outbox",
+        label: "Outbox",
+        icon: (
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 13h4l1.5 3h5L16 13h4v6H4z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M12 3v8M8.5 6.5L12 3l3.5 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
     id: "diagnostics",
     label: "Diagnostics",
     icon: (
@@ -272,7 +308,7 @@ const SECTION_PERMISSION: Partial<Record<AdminSection, string>> = {
 
 // Sections for the Administrator tier only. Fixed to the tier (not a permission switch), so they
 // cannot be given to other roles or users. The Rust side checks again.
-const ADMINISTRATOR_ONLY: AdminSection[] = ["support-viewer"];
+const ADMINISTRATOR_ONLY: AdminSection[] = ["support-viewer", "email-sender", "email-outbox"];
 
 const LABELS: Record<AdminSection, string> = {
   users: "Users",
@@ -289,6 +325,8 @@ const LABELS: Record<AdminSection, string> = {
   "mriii-template": "MR-III Template",
   "lookups": "Lookups",
   "support-viewer": "Support viewer",
+  "email-sender": "Email sender",
+  "email-outbox": "Outbox",
 };
 
 interface AdministrationProps {
@@ -434,6 +472,10 @@ function AdministrationInner({ onOpenTemplate, active, setActive, openGroup, set
           <DataBackup />
         ) : active === "support-viewer" ? (
           <SupportViewer />
+        ) : active === "email-sender" ? (
+          <EmailSender />
+        ) : active === "email-outbox" ? (
+          <Outbox />
         ) : (
           <div className="placeholder-screen" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
             <IsoScaffold />

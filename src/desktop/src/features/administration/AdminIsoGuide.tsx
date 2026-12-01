@@ -24,6 +24,7 @@ export const GROUP_NAMES: Record<GroupId, string> = {
   references: "Lists & libraries",
   "data-tools": "Data tools",
   "mr-templates": "Report templates",
+  email: "Email",
   diagnostics: "Help & diagnostics",
 };
 
@@ -70,6 +71,12 @@ export const ADMIN_META: Record<AdminSection, AdminMeta> = {
   "support-viewer": { name: "Open a support bundle", tech: "Support viewer", glyph: "lifebuoy", title: "Look inside a support bundle",
     explain: "When someone has a problem they can send a support bundle from Help. Open it here to see what happened on their PC.",
     todo: ["Choose the .zip they sent", "Read the summary and the suggested fix", "Open the details only if you need them"] },
+  "email-sender": { name: "Email sender", tech: "Tenant 2 app", glyph: "shield", title: "How MMS signs in to send emails",
+    explain: "MMS sends its emails as mms@sprint-hq.com through the MMS Mailer app in tenant 2. Enter the app's IDs here, and the secret from the IT vault. The secret stays in Windows Credential Manager on this PC and is never shown again.",
+    todo: ["Copy the tenant ID and client ID from the Runbook", "Paste the secret Value from the IT vault, then Save", "Repeat the secret on each PC (and Windows account) that sends emails"] },
+  "email-outbox": { name: "Outbox", tech: "Email outbox", glyph: "archive", title: "Every email MMS has sent or is holding",
+    explain: "Each email an MMS action creates waits here until it is sent. Held emails show why: Failed, Check needed, or Not on pilot list. Click a row to see the full email.",
+    todo: ["Look at anything orange first", "Retry a Failed email once the cause is fixed", "Pause the outbox if something is sending wrongly"] },
 };
 
 const GLYPH_PATHS: Record<Glyph, string[]> = {

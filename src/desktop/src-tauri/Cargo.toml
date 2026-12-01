@@ -34,3 +34,5 @@ reqwest = { version = "0.12", features = ["json"] }
 urlencoding = "2"
 # Support bundle (.mmsbundle) files are ZIP files. Free, open source (MIT licence).
 zip = { version = "2.6", default-features = false, features = ["deflate"] }
+# Email sender secret is kept in Windows Credential Manager (step 25). Free, open source (MIT/Apache).
+keyring = { version = "3.6", features = ["windows-native"] }

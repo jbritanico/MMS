@@ -8,6 +8,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 mod bundle;
 // Support and debugging helpers: app log, system info, Check my data, report export, crash detection.
 mod diag;
+// Email notifications: outbox keys and (later) the tenant 2 mail client.
+#[allow(dead_code)]
+mod mail;
 
 const BROWSABLE_TABLES: [&str; 25] = [
     "assets",
@@ -1094,6 +1097,63 @@ fn open_and_migrate_connection() -> Result<Connection, String> {
         )",
         [],
     );
+    // Email notifications (Part 1): outbox of emails waiting to be sent through tenant 2.
+    // A workflow action inserts one row as its last write; a background worker sends
+    // Queued rows when online. dedupe_key is UNIQUE so the same event never queues twice.
+    // Addresses are stored as JSON arrays. would_have_gone_to keeps the real recipients
+    // when Mail mode is Redirect or the email is a simulated test. No secrets or tokens.
+    let _ = conn.execute(
+        "CREATE TABLE IF NOT EXISTS email_outbox (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            dedupe_key TEXT NOT NULL UNIQUE,
+            event TEXT NOT NULL,
+            record_type TEXT,
+            record_id TEXT,
+            to_addresses TEXT NOT NULL DEFAULT '[]',
+            cc_addresses TEXT NOT NULL DEFAULT '[]',
+            bcc_addresses TEXT NOT NULL DEFAULT '[]',
+            would_have_gone_to TEXT,
+            subject TEXT NOT NULL,
+            body TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Queued',
+            mail_mode TEXT NOT NULL DEFAULT 'Redirect',
+            is_test INTEGER NOT NULL DEFAULT 0,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            next_attempt_at TEXT,
+            last_error TEXT,
+            created_by_user_id INTEGER,
+            created_at TEXT NOT NULL,
+            sent_at TEXT
+        )",
+        [],
+    );
+    let _ = conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_email_outbox_status ON email_outbox(status, next_attempt_at)",
+        [],
+    );
+    // Email sender settings (tenant 2 IDs, sender address, when the secret was saved).
+    // The client secret itself is never stored here; it lives in Windows Credential Manager.
+    let _ = conn.execute(
+        "CREATE TABLE IF NOT EXISTS email_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            updated_by_user_id INTEGER
+        )",
+        [],
+    );
+    // Every Mail mode or pilot list change: who, when, from what to what (step 27).
+    let _ = conn.execute(
+        "CREATE TABLE IF NOT EXISTS email_mode_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            changed_at TEXT NOT NULL,
+            changed_by_user_id INTEGER,
+            old_mode TEXT,
+            new_mode TEXT NOT NULL,
+            pilot_list TEXT
+        )",
+        [],
+    );
 
     // One-time (but safe to run every startup) cleanup: earlier versions of
     // purge_mri_reports deleted reports without also clearing their Fault Review data,
@@ -1363,7 +1423,7 @@ fn seed_regional_role(conn: &Connection) -> Result<(), String> {
 }
 
 fn seed_permissions(conn: &Connection) -> Result<(), String> {
-    let perms: [(&str, &str, &str); 27] = [
+    let perms: [(&str, &str, &str); 28] = [
         ("assets.view", "View assets", "Asset Registry"),
         ("assets.create", "Create assets", "Asset Registry"),
         ("assets.edit", "Edit assets", "Asset Registry"),
@@ -1459,7 +1519,21 @@ fn seed_permissions(conn: &Connection) -> Result<(), String> {
             "Manage users and permissions",
             "Administration",
         ),
+        // Step 11 (A6): kept for manual "Send email" buttons later; no button uses it yet.
+        (
+            "email.send_manual",
+            "Send emails from MMS (manual Send email buttons)",
+            "Email",
+        ),
     ];
+    let email_perm_was_missing: bool = conn
+        .query_row(
+            "SELECT COUNT(*) FROM permissions WHERE code = 'email.send_manual'",
+            [],
+            |row| row.get::<_, i64>(0),
+        )
+        .map_err(|e| e.to_string())?
+        == 0;
     // Detect the very first run that adds the cost permission, so the new defaults below are
     // granted to existing installs exactly once (and never re-granted after an admin turns
     // them off).
@@ -1560,6 +1634,7 @@ fn seed_permissions(conn: &Connection) -> Result<(), String> {
             )
             .map_err(|e| e.to_string())?;
         }
+        grant_email_permission_once(conn, email_perm_was_missing)?;
         seed_dashboard_permissions(conn)?;
         return Ok(());
     }
@@ -1674,7 +1749,24 @@ fn seed_permissions(conn: &Connection) -> Result<(), String> {
         }
     }
 
+    grant_email_permission_once(conn, email_perm_was_missing)?;
     seed_dashboard_permissions(conn)?;
+    Ok(())
+}
+
+/// Step 11 (A6): give "Send emails from MMS" to its five roles once, the first time the
+/// permission appears, so an Administrator can later turn it off without it coming back.
+fn grant_email_permission_once(conn: &Connection, was_missing: bool) -> Result<(), String> {
+    if !was_missing {
+        return Ok(());
+    }
+    for role in ["Job Supervisor", "Operations Coordinator", "Maintenance Supervisor", "Maintenance Manager / FSM", REGIONAL_ROLE] {
+        conn.execute(
+            "INSERT OR IGNORE INTO role_permissions (role, permission_code) VALUES (?1, 'email.send_manual')",
+            [role],
+        )
+        .map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -5565,6 +5657,8 @@ fn submit_mri_report(id: i64, submitted_by: String) -> Result<String, String> {
             )?;
         }
     }
+    // Step 33 (8.1): email the Job Supervisor(s), as the last step. Never fails the submit.
+    mail::notify_report_submitted(&conn, id, &submitted_by);
     Ok("Report submitted".to_string())
 }
 
@@ -6507,6 +6601,10 @@ fn endorse_mri_report(
     )
     .map_err(|e| e.to_string())?;
 
+    // Step 33 (8.2): email the assigned reviewer, as the last step. Never fails the endorsement.
+    if escalated_count > 0 {
+        mail::notify_report_escalated(&conn, report_id, endorsed_by, assigned_to_user_id, escalated_count);
+    }
     if escalated_count > 0 {
         Ok(format!(
             "Report endorsed — {} fault(s) escalated for review. The report stays open until every escalated fault is resolved and someone closes it.",
@@ -6917,6 +7015,8 @@ fn review_and_close_mri_report(report_id: i64, closed_by: String) -> Result<Stri
     sync_header_trigger_from_report(&conn, report_id, "Job Operating Hours", "OH");
     sync_header_trigger_from_report(&conn, report_id, "Engine Hours (This Report)", "EH");
     sync_rif_trigger_from_report(&conn, report_id);
+    // Step 33 (8.7): email the operator who submitted it. Never fails the closure.
+    mail::notify_report_closed(&conn, report_id, closed_by);
     Ok("Report reviewed and closed".to_string())
 }
 
@@ -6981,6 +7081,8 @@ fn close_mri_report(report_id: i64, closed_by: String) -> Result<String, String>
     sync_header_trigger_from_report(&conn, report_id, "Job Operating Hours", "OH");
     sync_header_trigger_from_report(&conn, report_id, "Engine Hours (This Report)", "EH");
     sync_rif_trigger_from_report(&conn, report_id);
+    // Step 33 (8.7): email the operator who submitted it. Never fails the closure.
+    mail::notify_report_closed(&conn, report_id, closed_by);
 
     Ok("Report closed".to_string())
 }
@@ -12037,6 +12139,18 @@ pub fn run() {
         // FB-008: the Windows Save As box for the full backup.
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            mail::get_email_sender_settings,
+            mail::save_email_sender_settings,
+            mail::remove_email_sender_secret,
+            mail::get_mail_mode,
+            mail::set_mail_mode,
+            mail::send_test_connection_email,
+            mail::get_outbox,
+            mail::retry_outbox_email,
+            mail::cancel_outbox_email,
+            mail::set_outbox_paused,
+            mail::get_test_email_events,
+            mail::send_admin_test_email,
             create_asset,
             get_assets,
             update_asset,
@@ -12254,6 +12368,8 @@ pub fn run() {
             let _ = DB_PATH.set(path);
             // Log folder, panic hook (support tools).
             diag::init(app.handle());
+            // Email outbox worker (step 28): sends Queued emails while MMS is open.
+            mail::start_outbox_worker();
             Ok(())
         })
         .build(tauri::generate_context!())
