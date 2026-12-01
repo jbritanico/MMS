@@ -250,7 +250,7 @@ function Outbox() {
                   <tr><td colSpan={8} className="ob-detail">
                     <dl>
                       <dt>Status</dt><dd>{r.status}{r.next_attempt_at && r.status === "Queued" ? ` · next try ${when(r.next_attempt_at)}` : ""}{r.sent_at ? ` · sent ${when(r.sent_at)}` : ""}</dd>
-                      {r.last_error && (<><dt>Reason</dt><dd>{r.last_error}</dd></>)}
+                      {r.last_error && (<><dt>Reason</dt><dd>{r.last_error.replace(/\b(\d{10})\b/g, (m) => when(m))}</dd></>)}
                       <dt>To</dt><dd>{r.to.join(", ") || "—"}</dd>
                       {r.cc.length > 0 && (<><dt>Cc</dt><dd>{r.cc.join(", ")}</dd></>)}
                       {r.bcc.length > 0 && (<><dt>Bcc</dt><dd>{r.bcc.join(", ")}</dd></>)}

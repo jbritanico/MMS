@@ -975,9 +975,12 @@ pub struct Composed {
 }
 
 /// Events the Test email screen can simulate (the ones already coded).
-pub const SIMULATED_EVENTS: [(&str, &str); 3] = [
+pub const SIMULATED_EVENTS: [(&str, &str); 6] = [
     ("report-submitted", "MR-I report submitted (8.1)"),
     ("report-escalated", "Report escalated for fault review (8.2)"),
+    ("fault-decision", "Fault decision made (8.3)"),
+    ("repair-assigned", "Repair assigned (8.5)"),
+    ("repair-verified", "Repair verified (8.6)"),
     ("report-closed", "MR-I report closed (8.7)"),
 ];
 
@@ -1072,6 +1075,192 @@ pub fn notify_report_closed(conn: &rusqlite::Connection, report_id: i64, closed_
 }
 
 // ---------------------------------------------------------------------------------------
+// Batch 2 (step 33): fault decision (8.3), repair assigned (8.5), repair verified (8.6).
+// ---------------------------------------------------------------------------------------
+
+struct FaultInfo {
+    report_id: i64,
+    item: String,
+    original_severity: String,
+    decision: String,
+    new_severity: Option<String>,
+    reviewer: String,
+    ack_user_id: Option<i64>,
+    updated_date: String,
+}
+
+fn fault_info(conn: &rusqlite::Connection, approval_id: i64) -> Option<FaultInfo> {
+    conn.query_row(
+        "SELECT fa.report_id, COALESCE(cd.description, 'Checklist item'), fa.original_severity, fa.decision,
+                fa.new_severity, COALESCE(fa.reviewer, ''), fa.acknowledgment_assigned_to_user_id, fa.updated_date
+         FROM mri_fault_approvals fa
+         LEFT JOIN template_checklist_items tci ON tci.id = fa.template_checklist_item_id
+         LEFT JOIN checklist_databank cd ON cd.id = tci.checklist_item_id
+         WHERE fa.id = ?1",
+        [approval_id],
+        |r| Ok(FaultInfo {
+            report_id: r.get(0)?,
+            item: r.get(1)?,
+            original_severity: r.get(2)?,
+            decision: r.get(3)?,
+            new_severity: r.get(4)?,
+            reviewer: r.get(5)?,
+            ack_user_id: r.get(6)?,
+            updated_date: r.get(7)?,
+        }),
+    )
+    .ok()
+}
+
+/// (approval id, assignee user id, assigned_at, verified_by, verified_date, action_taken)
+fn rectification_info(conn: &rusqlite::Connection, rect_id: i64) -> Option<(i64, Option<i64>, String, String, String, String)> {
+    conn.query_row(
+        "SELECT fault_approval_id, assigned_technician_user_id, COALESCE(assigned_at, ''),
+                COALESCE(verified_by, ''), COALESCE(verified_date, ''), COALESCE(action_taken, '')
+         FROM mri_fault_rectifications WHERE id = ?1",
+        [rect_id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+    )
+    .ok()
+}
+
+fn operator_email(conn: &rusqlite::Connection, info: &ReportInfo) -> Vec<String> {
+    user_id_by_name(conn, &info.submitted_by).and_then(|id| user_email(conn, id)).into_iter().collect()
+}
+
+fn unit_tag(conn: &rusqlite::Connection, report_id: i64) -> String {
+    conn.query_row(
+        "SELECT COALESCE(a.tag_status, '') FROM mri_reports r JOIN assets a ON a.id = r.asset_id WHERE r.id = ?1",
+        [report_id],
+        |r| r.get::<_, String>(0),
+    )
+    .unwrap_or_default()
+}
+
+/// 8.3: email for a saved (terminal) fault decision.
+pub fn compose_fault_decision(conn: &rusqlite::Connection, approval_id: i64, actor: &str) -> Option<Composed> {
+    let f = fault_info(conn, approval_id)?;
+    let info = report_info(conn, f.report_id)?;
+    let line = report_line(f.report_id, &info);
+    let sev = match (&f.decision[..], &f.new_severity) {
+        ("Reclassified", Some(n)) => format!("reclassified from {} to {}", f.original_severity, n),
+        _ => format!("{} ({})", f.decision.to_lowercase(), f.original_severity),
+    };
+    let cc: Vec<String> = f.ack_user_id.and_then(|id| user_email(conn, id)).into_iter().collect();
+    Some(Composed {
+        event: "fault-decision",
+        step: f.updated_date.clone(),
+        to: operator_email(conn, &info),
+        cc: cc.clone(),
+        subject: format!("Fault decision on MR-I report #{}: {}", f.report_id, f.decision),
+        body: format!(
+            "{}\n\nFault: {}\nDecision: {}, by {}.{}{}",
+            line, f.item, sev, if f.reviewer.is_empty() { actor } else { f.reviewer.as_str() },
+            if cc.is_empty() { "" } else { "\nYou are copied because you are asked to acknowledge this decision in MMS." },
+            FOOTER
+        ),
+    })
+}
+
+/// 8.5: email to the person a repair was assigned to.
+pub fn compose_repair_assigned(conn: &rusqlite::Connection, rect_id: i64, actor: &str) -> Option<Composed> {
+    let (approval_id, assignee, assigned_at, _, _, _) = rectification_info(conn, rect_id)?;
+    let f = fault_info(conn, approval_id)?;
+    let info = report_info(conn, f.report_id)?;
+    let line = report_line(f.report_id, &info);
+    Some(Composed {
+        event: "repair-assigned",
+        step: assigned_at,
+        to: assignee.and_then(|id| user_email(conn, id)).into_iter().collect(),
+        cc: vec![],
+        subject: format!("Repair assigned to you: MR-I report #{} ({})", f.report_id, if info.asset_code.is_empty() { "unit" } else { info.asset_code.as_str() }),
+        body: format!("{}\n\nFault: {} ({})\nAssigned to you by {}. Open the Rectification Queue in MMS for the details.{}",
+            line, f.item, f.new_severity.as_deref().unwrap_or(&f.original_severity), actor, FOOTER),
+    })
+}
+
+/// 8.6: email when a repair is verified.
+pub fn compose_repair_verified(conn: &rusqlite::Connection, rect_id: i64, actor: &str) -> Option<Composed> {
+    let (approval_id, _, _, verified_by, verified_date, action) = rectification_info(conn, rect_id)?;
+    let f = fault_info(conn, approval_id)?;
+    let info = report_info(conn, f.report_id)?;
+    let line = report_line(f.report_id, &info);
+    let tag = unit_tag(conn, f.report_id);
+    let mut to = operator_email(conn, &info);
+    for e in role_emails_for_country(conn, "Job Supervisor", &info.country) {
+        if !to.contains(&e) { to.push(e); }
+    }
+    let tag_line = match tag.as_str() {
+        "Green" => "The unit is back to Green.".to_string(),
+        "" => String::new(),
+        t => format!("The unit is still {}: other faults remain open.", t),
+    };
+    Some(Composed {
+        event: "repair-verified",
+        step: verified_date,
+        to,
+        cc: vec![],
+        subject: format!("Repair verified: MR-I report #{} ({})", f.report_id, if info.asset_code.is_empty() { "unit" } else { info.asset_code.as_str() }),
+        body: format!("{}\n\nFault: {}\nRepair verified by {}.{}\nAction taken: {}\n{}{}",
+            line, f.item, if verified_by.is_empty() { actor } else { verified_by.as_str() },
+            "", if action.is_empty() { "-" } else { action.as_str() }, tag_line, FOOTER),
+    })
+}
+
+fn queue_fault_email(conn: &rusqlite::Connection, record_type: &str, record_id: i64, c: Composed, actor: &str) {
+    let rid = record_id.to_string();
+    queue_or_log(conn, WorkflowEmail {
+        event: c.event,
+        record_type,
+        record_id: &rid,
+        step: &c.step,
+        to: c.to,
+        cc: c.cc,
+        subject: c.subject,
+        body: c.body,
+        triggered_by_user_id: user_id_by_name(conn, actor),
+    });
+}
+
+/// 8.3: call after a terminal fault decision is saved.
+pub fn notify_fault_decision(conn: &rusqlite::Connection, approval_id: i64, actor: &str) {
+    if let Some(c) = compose_fault_decision(conn, approval_id, actor) {
+        queue_fault_email(conn, "mri_fault", approval_id, c, actor);
+    }
+}
+
+/// 8.5: call after a repair is assigned (only when the assignee changed).
+pub fn notify_repair_assigned(conn: &rusqlite::Connection, rect_id: i64, actor: &str) {
+    if let Some(c) = compose_repair_assigned(conn, rect_id, actor) {
+        queue_fault_email(conn, "mri_rectification", rect_id, c, actor);
+    }
+}
+
+/// 8.6: call after a repair is verified.
+pub fn notify_repair_verified(conn: &rusqlite::Connection, rect_id: i64, actor: &str) {
+    if let Some(c) = compose_repair_verified(conn, rect_id, actor) {
+        queue_fault_email(conn, "mri_rectification", rect_id, c, actor);
+    }
+}
+
+/// For the Test email screen: build a fault/repair email from the latest matching record
+/// on a report.
+fn compose_from_report(conn: &rusqlite::Connection, event: &str, report_id: i64, actor: &str) -> Option<Composed> {
+    let latest = |sql: &str| conn.query_row(sql, [report_id], |r| r.get::<_, i64>(0)).ok();
+    match event {
+        "fault-decision" => latest("SELECT id FROM mri_fault_approvals WHERE report_id = ?1 AND decision <> 'Pending' ORDER BY updated_date DESC, id DESC LIMIT 1")
+            .and_then(|id| compose_fault_decision(conn, id, actor)),
+        "repair-assigned" => latest("SELECT fr.id FROM mri_fault_rectifications fr JOIN mri_fault_approvals fa ON fa.id = fr.fault_approval_id
+                                     WHERE fa.report_id = ?1 AND fr.assigned_technician_user_id IS NOT NULL ORDER BY fr.id DESC LIMIT 1")
+            .and_then(|id| compose_repair_assigned(conn, id, actor)),
+        "repair-verified" => latest("SELECT fr.id FROM mri_fault_rectifications fr JOIN mri_fault_approvals fa ON fa.id = fr.fault_approval_id
+                                     WHERE fa.report_id = ?1 AND fr.verified_date IS NOT NULL ORDER BY fr.id DESC LIMIT 1")
+            .and_then(|id| compose_repair_verified(conn, id, actor)),
+        _ => compose_report_email(conn, event, report_id, actor),
+    }
+}
+
+// ---------------------------------------------------------------------------------------
 // Test email screen (step 35): Administration -> Email -> Outbox -> Send a test email.
 // Addresses are typed by hand (To, Cc, Bcc) and checked against the allowed domains; one
 // bad address stops the send. "Simulate" builds a real workflow email from an existing
@@ -1123,7 +1312,8 @@ pub fn send_admin_test_email(
             if exists == 0 {
                 return Err(format!("There is no MR-I report #{} in this MMS.", rid));
             }
-            let c = compose_report_email(&conn, ev, rid, &admin_name).ok_or("That event cannot be simulated yet.")?;
+            let c = compose_from_report(&conn, ev, rid, &admin_name)
+                .ok_or("That report has no record for this event yet (for example no fault decision, assigned repair or verified repair). Pick another report or event.")?;
             let real = describe(&norm_list(&c.to), &norm_list(&c.cc), &[]);
             (
                 format!("test-{}", c.event),
@@ -1145,8 +1335,11 @@ pub fn send_admin_test_email(
     };
     let key = manual_key(&event_code, user_id);
     insert_row(&conn, &key, &event_code, "mri_report", record_id.as_deref().unwrap_or(""), &d, &mode, true, Some(user_id))?;
+    let paused = read_setting(&conn, "outbox_paused").as_deref() == Some("1");
     Ok(if status == "Dry run" {
         "Mail mode is Dry run, so nothing was sent. The test email is in the Outbox as Dry run.".to_string()
+    } else if paused {
+        "Test email queued. The outbox is paused, so it will be sent once you click Resume outbox.".to_string()
     } else {
         "Test email queued. It will be sent within a minute; watch its status below.".to_string()
     })

@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-27T17:26:15.341Z",
+  "generatedAt": "2026-11-28T14:04:01.847Z",
   "rootPath": "c:\\Users\\JessBritanico\\Documents\\GitHub\\MMS-fresh",
   "summary": {
-    "totalFiles": 223,
+    "totalFiles": 221,
     "totalEdges": 775,
-    "totalLines": 55987,
+    "totalLines": 55757,
     "languages": [
       "py",
       "js"
     ],
     "flowStages": {
       "start": 10,
-      "main": 133,
+      "main": 131,
       "core": 45,
       "helpers": 35
     }
@@ -9439,7 +9439,7 @@
       "lang": "js",
       "ext": ".ts",
       "lines": 178,
-      "size": 11868,
+      "size": 12045,
       "collaboration": {
         "status": "connected",
         "impact": "leaf",
@@ -9488,7 +9488,7 @@
       "lang": "js",
       "ext": ".tsx",
       "lines": 1181,
-      "size": 75028,
+      "size": 76208,
       "collaboration": {
         "status": "collaborative",
         "impact": "bridge",
@@ -10774,78 +10774,6 @@
       ],
       "classes": [],
       "exports": [],
-      "imports": [],
-      "usedBy": []
-    },
-    {
-      "path": "src/desktop/_tmp_review.py",
-      "fileType": "module",
-      "stage": "main",
-      "lang": "py",
-      "ext": ".py",
-      "lines": 52,
-      "size": 3106,
-      "collaboration": {
-        "status": "isolated",
-        "impact": "solo",
-        "summary": "No local collaboration links yet.",
-        "score": 0
-      },
-      "crossStageLinks": 0,
-      "impactScore": 0,
-      "isDeadCode": true,
-      "isOrphan": true,
-      "isCircular": false,
-      "hotspotScore": 4,
-      "hotspotLevel": "low",
-      "summary": "Main orchestration code. Functions: patch",
-      "functions": [
-        "patch"
-      ],
-      "classes": [],
-      "exports": [],
-      "imports": [],
-      "usedBy": []
-    },
-    {
-      "path": "src/desktop/_tmp_reviewPack.ts",
-      "fileType": "module",
-      "stage": "main",
-      "lang": "js",
-      "ext": ".ts",
-      "lines": 178,
-      "size": 11868,
-      "collaboration": {
-        "status": "isolated",
-        "impact": "solo",
-        "summary": "No local collaboration links yet.",
-        "score": 0
-      },
-      "crossStageLinks": 0,
-      "impactScore": 0,
-      "isDeadCode": true,
-      "isOrphan": true,
-      "isCircular": false,
-      "hotspotScore": 5,
-      "hotspotLevel": "low",
-      "summary": "Main orchestration code. Functions: redact, evLine, table, reviewPackMarkdown",
-      "functions": [
-        "redact",
-        "evLine",
-        "table",
-        "reviewPackMarkdown",
-        "cut",
-        "code",
-        "where",
-        "msgOf",
-        "esc",
-        "h"
-      ],
-      "classes": [],
-      "exports": [
-        "redact",
-        "reviewPackMarkdown"
-      ],
       "imports": [],
       "usedBy": []
     }

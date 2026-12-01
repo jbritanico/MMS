@@ -7946,6 +7946,7 @@ fn set_mri_fault_approval_decision(
     }
 
     // Terminal decisions: Approved, Reclassified (down or same), Rejected.
+    let mut pending_repair_email: Option<i64> = None;
     // Rejected means the fault wasn't real, so it always resolves Green regardless of
     // the originally reported severity.
     let final_severity: String = if decision == "Rejected" {
@@ -8055,6 +8056,10 @@ fn set_mri_fault_approval_decision(
             if n > 0 {
                 // A Red repair with someone assigned is underway (Red -> Yellow), as in the queue.
                 refresh_asset_tag_for_report(&conn, report_id, reviewer)?;
+                // Step 33 (8.5): remember to tell the person the repair was assigned to.
+                pending_repair_email = conn
+                    .query_row("SELECT id FROM mri_fault_rectifications WHERE fault_approval_id = ?1", [id], |r| r.get(0))
+                    .ok();
             }
         }
     }
@@ -8075,6 +8080,12 @@ fn set_mri_fault_approval_decision(
     // Reflect the tag directly on the asset record too. The subquery naturally no-ops if
     // this report isn't linked to an asset, so no special-casing is needed.
     refresh_asset_tag_for_report(&conn, report_id, &recorded_by)?;
+
+    // Step 33 (8.3 and 8.5): emails, as the last step. Never fail the decision.
+    mail::notify_fault_decision(&conn, id, recorded_by);
+    if let Some(rect_id) = pending_repair_email {
+        mail::notify_repair_assigned(&conn, rect_id, reviewer);
+    }
 
     Ok("Fault approval decision saved".to_string())
 }
@@ -8695,6 +8706,17 @@ fn update_mri_fault_rectification(update: MriFaultRectificationUpdate) -> Result
             .to_string();
         refresh_asset_tag_for_report(&conn, rid, &who)?;
     }
+    // Step 33 (8.5): email the assignee only when the person changed in this update
+    // (assigned_at is set to now only then). Never fails the update.
+    let newly_assigned: bool = tech_id.is_some()
+        && conn
+            .query_row("SELECT COALESCE(assigned_at, '') FROM mri_fault_rectifications WHERE id = ?1", [update.id], |r| r.get::<_, String>(0))
+            .map(|a| a == now)
+            .unwrap_or(false);
+    if newly_assigned {
+        let who = update.updated_by.as_deref().map(str::trim).filter(|s| !s.is_empty()).unwrap_or("System");
+        mail::notify_repair_assigned(&conn, update.id, who);
+    }
     Ok("Rectification updated".to_string())
 }
 
@@ -8811,6 +8833,9 @@ fn verify_mri_fault_rectification(
     // Flip the asset's own tag back to Green now that the repair is verified.
     // Green only if no other Critical fault on this unit is still open.
     refresh_asset_tag_for_report(&conn, report_id, verified_by)?;
+
+    // Step 33 (8.6): email the operator and Job Supervisor(s). Never fails the verification.
+    mail::notify_repair_verified(&conn, id, verified_by);
 
     Ok("Rectification verified -- tag removed".to_string())
 }
