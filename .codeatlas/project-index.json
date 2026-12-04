@@ -1,18 +1,18 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T14:04:01.847Z",
+  "generatedAt": "2026-12-04T07:03:30.503Z",
   "rootPath": "c:\\Users\\JessBritanico\\Documents\\GitHub\\MMS-fresh",
   "summary": {
-    "totalFiles": 221,
-    "totalEdges": 775,
-    "totalLines": 55757,
+    "totalFiles": 223,
+    "totalEdges": 783,
+    "totalLines": 56356,
     "languages": [
       "py",
       "js"
     ],
     "flowStages": {
       "start": 10,
-      "main": 131,
+      "main": 133,
       "core": 45,
       "helpers": 35
     }
@@ -2404,20 +2404,20 @@
       "stage": "main",
       "lang": "js",
       "ext": ".tsx",
-      "lines": 608,
-      "size": 41624,
+      "lines": 615,
+      "size": 43266,
       "collaboration": {
         "status": "collaborative",
         "impact": "bridge",
         "summary": "Connects multiple parts of the code flow.",
-        "score": 50
+        "score": 52
       },
       "crossStageLinks": 12,
-      "impactScore": 50,
+      "impactScore": 52,
       "isDeadCode": false,
       "isOrphan": false,
       "isCircular": true,
-      "hotspotScore": 82,
+      "hotspotScore": 88,
       "hotspotLevel": "critical",
       "summary": "Main orchestration code. Functions: AdminHintsProvider, useAdminHints, useReportAdminHints, useReportAdminKpis",
       "functions": [
@@ -2481,8 +2481,10 @@
         "src/desktop/src/features/administration/DataBackup.tsx",
         "src/desktop/src/features/administration/DataBrowser.tsx",
         "src/desktop/src/features/administration/DataPurging.tsx",
+        "src/desktop/src/features/administration/EmailSender.tsx",
         "src/desktop/src/features/administration/LookupsManager.tsx",
         "src/desktop/src/features/administration/MriTemplates.tsx",
+        "src/desktop/src/features/administration/Outbox.tsx",
         "src/desktop/src/features/administration/Roles.tsx",
         "src/desktop/src/features/administration/UserPermissions.tsx",
         "src/desktop/src/features/administration/Users.tsx",
@@ -2506,20 +2508,20 @@
       "stage": "main",
       "lang": "js",
       "ext": ".tsx",
-      "lines": 454,
-      "size": 18210,
+      "lines": 496,
+      "size": 19854,
       "collaboration": {
         "status": "collaborative",
         "impact": "bridge",
         "summary": "Connects multiple parts of the code flow.",
-        "score": 23
+        "score": 25
       },
       "crossStageLinks": 3,
-      "impactScore": 23,
+      "impactScore": 25,
       "isDeadCode": false,
       "isOrphan": false,
       "isCircular": true,
-      "hotspotScore": 42,
+      "hotspotScore": 46,
       "hotspotLevel": "high",
       "summary": "Main orchestration code. Functions: Administration, AdministrationInner, canSee, toggleGroup",
       "functions": [
@@ -2542,6 +2544,8 @@
         "src/desktop/src/features/administration/DataPurging.tsx",
         "src/desktop/src/features/administration/DataBackup.tsx",
         "src/desktop/src/features/administration/DataBrowser.tsx",
+        "src/desktop/src/features/administration/EmailSender.tsx",
+        "src/desktop/src/features/administration/Outbox.tsx",
         "src/desktop/src/lib/useCurrentUserPermissions.ts",
         "src/desktop/src/lib/currentUser.tsx",
         "src/desktop/src/features/support/SupportViewer.tsx",
@@ -2863,6 +2867,48 @@
         "src/desktop/src/features/administration/hooks/useLookups.ts",
         "src/desktop/src/features/asset-registry/hooks/useAssets.ts",
         "src/desktop/src/features/administration/hooks/useAssetTypes.ts",
+        "src/desktop/src/features/administration/AdminIsoGuide.tsx"
+      ],
+      "usedBy": [
+        "src/desktop/src/features/administration/Administration.tsx"
+      ]
+    },
+    {
+      "path": "src/desktop/src/features/administration/EmailSender.tsx",
+      "fileType": "module",
+      "stage": "main",
+      "lang": "js",
+      "ext": ".tsx",
+      "lines": 256,
+      "size": 10758,
+      "collaboration": {
+        "status": "connected",
+        "impact": "leaf",
+        "summary": "Part of the local code flow with a focused role.",
+        "score": 4
+      },
+      "crossStageLinks": 0,
+      "impactScore": 4,
+      "isDeadCode": false,
+      "isOrphan": false,
+      "isCircular": true,
+      "hotspotScore": 15,
+      "hotspotLevel": "medium",
+      "summary": "Main orchestration code. Functions: when, EmailSender, load, save",
+      "functions": [
+        "when",
+        "EmailSender",
+        "load",
+        "save",
+        "removeSecret",
+        "saveMode",
+        "sendTest"
+      ],
+      "classes": [],
+      "exports": [],
+      "imports": [
+        "src/desktop/src/lib/ipc.ts",
+        "src/desktop/src/lib/currentUser.tsx",
         "src/desktop/src/features/administration/AdminIsoGuide.tsx"
       ],
       "usedBy": [
@@ -3578,6 +3624,50 @@
         "src/desktop/src/lib/currentUser.tsx",
         "src/desktop/src/lib/useCurrentUserPermissions.ts",
         "src/desktop/src/features/administration/TemplateApproval.tsx"
+      ],
+      "usedBy": [
+        "src/desktop/src/features/administration/Administration.tsx"
+      ]
+    },
+    {
+      "path": "src/desktop/src/features/administration/Outbox.tsx",
+      "fileType": "module",
+      "stage": "main",
+      "lang": "js",
+      "ext": ".tsx",
+      "lines": 294,
+      "size": 13547,
+      "collaboration": {
+        "status": "connected",
+        "impact": "leaf",
+        "summary": "Part of the local code flow with a focused role.",
+        "score": 4
+      },
+      "crossStageLinks": 0,
+      "impactScore": 4,
+      "isDeadCode": false,
+      "isOrphan": false,
+      "isCircular": true,
+      "hotspotScore": 15,
+      "hotspotLevel": "medium",
+      "summary": "Main orchestration code. Functions: when, tone, splitAddrs, TestEmailPanel",
+      "functions": [
+        "when",
+        "tone",
+        "splitAddrs",
+        "TestEmailPanel",
+        "send",
+        "Outbox",
+        "load",
+        "act",
+        "count"
+      ],
+      "classes": [],
+      "exports": [],
+      "imports": [
+        "src/desktop/src/lib/ipc.ts",
+        "src/desktop/src/lib/currentUser.tsx",
+        "src/desktop/src/features/administration/AdminIsoGuide.tsx"
       ],
       "usedBy": [
         "src/desktop/src/features/administration/Administration.tsx"
@@ -9783,14 +9873,14 @@
         "status": "collaborative",
         "impact": "bridge",
         "summary": "Connects multiple parts of the code flow.",
-        "score": 66
+        "score": 68
       },
       "crossStageLinks": 16,
-      "impactScore": 66,
+      "impactScore": 68,
       "isDeadCode": false,
       "isOrphan": false,
       "isCircular": false,
-      "hotspotScore": 105,
+      "hotspotScore": 111,
       "hotspotLevel": "critical",
       "summary": "Main orchestration code. Functions: CurrentUserProvider, setCurrentUserId, clearCurrentUser, useCurrentUser",
       "functions": [
@@ -9813,7 +9903,9 @@
         "src/desktop/src/features/administration/Administration.tsx",
         "src/desktop/src/features/administration/DataBackup.tsx",
         "src/desktop/src/features/administration/DataPurging.tsx",
+        "src/desktop/src/features/administration/EmailSender.tsx",
         "src/desktop/src/features/administration/MriTemplates.tsx",
+        "src/desktop/src/features/administration/Outbox.tsx",
         "src/desktop/src/features/administration/Users.tsx",
         "src/desktop/src/features/asset-registry/AssetRegistry.tsx",
         "src/desktop/src/features/asset-registry/hooks/useAssets.ts",
@@ -9963,14 +10055,14 @@
         "status": "collaborative",
         "impact": "bridge",
         "summary": "Connects multiple parts of the code flow.",
-        "score": 97
+        "score": 99
       },
       "crossStageLinks": 30,
-      "impactScore": 97,
+      "impactScore": 99,
       "isDeadCode": false,
       "isOrphan": false,
       "isCircular": false,
-      "hotspotScore": 113,
+      "hotspotScore": 119,
       "hotspotLevel": "critical",
       "summary": "Main orchestration code. Type: module",
       "functions": [],
@@ -9982,6 +10074,7 @@
       "usedBy": [
         "src/desktop/src/features/administration/ChecklistDatabank.tsx",
         "src/desktop/src/features/administration/ChecklistSections.tsx",
+        "src/desktop/src/features/administration/EmailSender.tsx",
         "src/desktop/src/features/administration/hooks/useAssetTypes.ts",
         "src/desktop/src/features/administration/hooks/useChecklistDataBank.ts",
         "src/desktop/src/features/administration/hooks/useChecklistSections.ts",
@@ -9993,6 +10086,7 @@
         "src/desktop/src/features/administration/hooks/usePurging.ts",
         "src/desktop/src/features/administration/hooks/useUserAdmin.ts",
         "src/desktop/src/features/administration/MriTemplates.tsx",
+        "src/desktop/src/features/administration/Outbox.tsx",
         "src/desktop/src/features/asset-registry/hooks/useAssets.ts",
         "src/desktop/src/features/asset-registry/hooks/useTriggers.ts",
         "src/desktop/src/features/dashboard/hooks/useMriDashboards.ts",

@@ -3091,6 +3091,8 @@ fn submit_mri_template(template_id: i64, user_id: i64, note: Option<String>) -> 
     )
     .map_err(|e| e.to_string())?;
     log_template_action(&conn, template_id, "Submitted", Some(user_id), &name, note.as_deref())?;
+    // Step 33 (8.10): email the next person in the template workflow.
+    mail::notify_template_step(&conn, template_id, &name);
     Ok("Sent to the Maintenance Manager / FSM for review".to_string())
 }
 
@@ -3108,6 +3110,8 @@ fn endorse_mri_template(template_id: i64, user_id: i64, note: Option<String>) ->
     conn.execute("UPDATE mri_templates SET approval = 'Endorsed' WHERE id = ?1", [template_id])
         .map_err(|e| e.to_string())?;
     log_template_action(&conn, template_id, "Endorsed", Some(user_id), &name, note.as_deref())?;
+    // Step 33 (8.10): email the next person in the template workflow.
+    mail::notify_template_step(&conn, template_id, &name);
     Ok("Endorsed and sent to the Regional Maintenance Manager for approval".to_string())
 }
 
@@ -3130,6 +3134,8 @@ fn reject_mri_template(template_id: i64, user_id: i64, note: String) -> Result<S
     conn.execute("UPDATE mri_templates SET approval = 'Draft' WHERE id = ?1", [template_id])
         .map_err(|e| e.to_string())?;
     log_template_action(&conn, template_id, "Rejected", Some(user_id), &name, Some(note.as_str()))?;
+    // Step 33 (8.10): email the next person in the template workflow.
+    mail::notify_template_step(&conn, template_id, &name);
     Ok("Sent back to the Maintenance Supervisor".to_string())
 }
 
@@ -3204,6 +3210,16 @@ fn approve_mri_template(template_id: i64, user_id: i64, note: Option<String>) ->
     log_template_action(&conn, template_id, "Approved", Some(user_id), &name, note.as_deref())?;
     if let Some(old) = revision_of {
         log_template_action(&conn, old, "Replaced", Some(user_id), &name, Some("Replaced by the newly approved version"))?;
+    }
+    // Step 33 (8.10): email the person who sent it for review (the new version's log entry).
+    {
+        let approved_log: Option<i64> = conn
+            .query_row("SELECT MAX(id) FROM mri_template_approval_log WHERE template_id = ?1 AND action = 'Approved'", [template_id], |r| r.get(0))
+            .ok()
+            .flatten();
+        if let Some(c) = approved_log.and_then(|id| mail::compose_template_step(&conn, id)) {
+            mail::queue_template_email(&conn, template_id, c, &name);
+        }
     }
     Ok("Approved and in use".to_string())
 }
@@ -5863,11 +5879,15 @@ fn log_report_edit(
         return;
     }
     let by = by.map(str::trim).filter(|s| !s.is_empty());
-    let _ = conn.execute(
+    let logged = conn.execute(
         "INSERT INTO mri_report_edit_log (report_id, part, item_label, field, old_value, new_value, changed_by, changed_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         rusqlite::params![report_id, part, label, field, o, n, by, chrono_now()],
     );
+    // Step 33 (8.8): tell the operator (once per editor per day). Never fails the save.
+    if let (Ok(1), Some(editor)) = (logged, by) {
+        mail::notify_report_edited(conn, report_id, editor);
+    }
 }
 
 #[derive(Serialize)]
@@ -7423,6 +7443,8 @@ fn send_fault_reminder(approval_id: i64, sent_by_user_id: i64) -> Result<String,
         rusqlite::params![approval_id, sent_by_user_id, sender_name, chrono_now()],
     )
     .map_err(|e| e.to_string())?;
+    // Step 33 (8.4): email the reviewer, Cc the sender. Never fails the reminder.
+    mail::notify_fault_reminder(&conn, conn.last_insert_rowid(), &sender_name);
     Ok("Reminder sent".to_string())
 }
 
@@ -8311,6 +8333,8 @@ fn create_moc_exemption(exemption: MocExemptionInput, created_by: String) -> Res
         ],
     )
     .map_err(|e| e.to_string())?;
+    // Step 33 (8.9): email the Maintenance Manager / FSM for the unit's country.
+    mail::notify_moc(&conn, conn.last_insert_rowid(), &created_by);
     Ok("Exemption recorded".to_string())
 }
 
@@ -8330,6 +8354,8 @@ fn revoke_moc_exemption(id: i64, revoked_by: String, reason: String) -> Result<S
     if rows == 0 {
         return Err("Exemption not found or no longer active".to_string());
     }
+    // Step 33 (8.9): email the Maintenance Manager / FSM for the unit's country.
+    mail::notify_moc(&conn, id, &revoked_by);
     Ok("Exemption revoked".to_string())
 }
 

@@ -442,6 +442,18 @@ pub const ALLOWED_DOMAINS: [&str; 4] = ["sprint-ae.com", "sprint-iq.com", "sprin
 pub const MAIL_MODES: [&str; 4] = ["Dry run", "Redirect", "Allow-list", "Live"];
 pub const DEFAULT_MAIL_MODE: &str = "Redirect";
 
+/// Marker on every email sent while MMS 2.0 is being tested: every mode except Live, and
+/// every email from the Test email / Send test email buttons (decided 4 Dec 2026).
+pub const TEST_TAG: &str = "[TEST MESSAGE FROM MMS 2.0]";
+pub const TEST_LINE: &str = "TEST MESSAGE FROM MMS 2.0 - sent while MMS 2.0 is being tested. Please ignore it if it does not concern you.";
+
+/// Adds the test marker to the subject and a first line to the body (once).
+pub fn mark_test(subject: &str, body: &str) -> (String, String) {
+    let subj = if subject.starts_with(TEST_TAG) { subject.to_string() } else { format!("{} {}", TEST_TAG, subject) };
+    let bod = if body.starts_with(TEST_LINE) { body.to_string() } else { format!("{}\n\n{}", TEST_LINE, body) };
+    (subj, bod)
+}
+
 /// A plain address on one of the allowed domains.
 pub fn is_allowed_recipient(addr: &str) -> bool {
     let a = addr.trim().to_lowercase();
@@ -508,6 +520,9 @@ pub fn apply_mail_mode(
         .filter(|a| !is_allowed_recipient(a)).cloned().collect();
     let refused_note = if refused.is_empty() { None } else { Some(format!("Refused (not an allowed domain): {}", refused.join(", "))) };
     let (ato, acc, abcc) = (keep(&to), keep(&cc), keep(&bcc));
+    // Every mode except Live is a test: mark subject and body.
+    let (tsubj, tbody) = mark_test(subject, body);
+    let (subject, body) = if mode == "Live" { (subject, body) } else { (tsubj.as_str(), tbody.as_str()) };
     let base = |status: &str, t: Vec<String>, c: Vec<String>, b: Vec<String>, subj: String, bod: String, whgt: Option<String>, note: Option<String>| ModeDecision {
         status: status.to_string(), to: t, cc: c, bcc: b, subject: subj, body: bod, would_have_gone_to: whgt, note,
     };
@@ -538,8 +553,11 @@ pub fn apply_mail_mode(
         }
         // Redirect, and any unknown value (fails safe).
         _ => {
-            let subj = if subject.starts_with("[TEST]") { subject.to_string() } else { format!("[TEST] {}", subject) };
-            let bod = format!("Would have gone to: {}\n\n{}", real, body);
+            let subj = subject.to_string();
+            let bod = match body.strip_prefix(TEST_LINE) {
+                Some(rest) => format!("{}\n\nWould have gone to: {}{}", TEST_LINE, real, rest),
+                None => format!("Would have gone to: {}\n\n{}", real, body),
+            };
             match tester.map(|t| t.trim().to_lowercase()) {
                 Some(t) if is_allowed_recipient(&t) => base("Queued", vec![t], vec![], vec![], subj, bod, Some(real), refused_note),
                 Some(t) => base("Check needed", vec![], vec![], vec![], subj, bod, Some(real),
@@ -869,8 +887,8 @@ pub async fn send_test_connection_email(user_id: i64) -> Result<String, String> 
         to: vec![to.clone()],
         cc: vec![],
         bcc: vec![],
-        subject: "[TEST] MMS test email".to_string(),
-        body: "This is a test email from MMS (Administration -> Email sender -> Send test email).\n\nIf you received it, MMS can sign in to tenant 2 and send as the configured sender.".to_string(),
+        subject: mark_test("MMS test email", "").0,
+        body: mark_test("", "This is a test email from MMS (Administration -> Email sender -> Send test email).\n\nIf you received it, MMS can sign in to tenant 2 and send as the configured sender.").1,
     };
     match send_email(&email).await {
         Ok(()) => Ok(format!("Test email sent to {}. Check that inbox (and Junk) for a message from the sender address.", to)),
@@ -975,13 +993,17 @@ pub struct Composed {
 }
 
 /// Events the Test email screen can simulate (the ones already coded).
-pub const SIMULATED_EVENTS: [(&str, &str); 6] = [
+pub const SIMULATED_EVENTS: [(&str, &str); 10] = [
     ("report-submitted", "MR-I report submitted (8.1)"),
     ("report-escalated", "Report escalated for fault review (8.2)"),
     ("fault-decision", "Fault decision made (8.3)"),
+    ("fault-reminder", "Fault reminder (8.4)"),
     ("repair-assigned", "Repair assigned (8.5)"),
     ("repair-verified", "Repair verified (8.6)"),
     ("report-closed", "MR-I report closed (8.7)"),
+    ("report-edited", "Submitted report edited (8.8)"),
+    ("moc-exemption", "MOC exemption on the report's unit (8.9)"),
+    ("template-step", "Template step for the report's template (8.10)"),
 ];
 
 /// Build the email for a report event. `actor` is the name of whoever did the action.
@@ -1243,6 +1265,203 @@ pub fn notify_repair_verified(conn: &rusqlite::Connection, rect_id: i64, actor: 
     }
 }
 
+// ---------------------------------------------------------------------------------------
+// Batch 3 (step 33): fault reminder (8.4), report edited after submission (8.8),
+// MOC exemption created or revoked (8.9), MR-I template workflow (8.10).
+// ---------------------------------------------------------------------------------------
+
+/// Active users (not the Administrator) who hold a permission, with an email address.
+fn emails_with_permission(conn: &rusqlite::Connection, code: &str) -> Vec<String> {
+    let mut stmt = match conn.prepare(
+        "SELECT id, email FROM app_users WHERE COALESCE(active, 1) = 1 AND role <> 'Administrator'
+           AND COALESCE(TRIM(email), '') <> '' ORDER BY name",
+    ) {
+        Ok(s) => s,
+        Err(_) => return vec![],
+    };
+    let users: Vec<(i64, String)> = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map(|rows| rows.filter_map(|r| r.ok()).collect())
+        .unwrap_or_default();
+    drop(stmt);
+    users.into_iter().filter(|(id, _)| crate::user_has_permission(conn, *id, code)).map(|(_, e)| e).collect()
+}
+
+/// 8.4: a manager reminded the reviewer about a pending fault.
+pub fn compose_fault_reminder(conn: &rusqlite::Connection, reminder_id: i64) -> Option<Composed> {
+    let (approval_id, sender_id, sender_name): (i64, Option<i64>, String) = conn
+        .query_row(
+            "SELECT fault_approval_id, sent_by_user_id, COALESCE(sent_by_name, '') FROM mri_fault_reminders WHERE id = ?1",
+            [reminder_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .ok()?;
+    let reviewer: Option<i64> = conn
+        .query_row("SELECT assigned_to_user_id FROM mri_fault_approvals WHERE id = ?1", [approval_id], |r| r.get(0))
+        .ok()
+        .flatten();
+    let f = fault_info(conn, approval_id)?;
+    let info = report_info(conn, f.report_id)?;
+    Some(Composed {
+        event: "fault-reminder",
+        step: reminder_id.to_string(),
+        to: reviewer.and_then(|id| user_email(conn, id)).into_iter().collect(),
+        cc: sender_id.and_then(|id| user_email(conn, id)).into_iter().collect(),
+        subject: format!("Reminder: fault review waiting on MR-I report #{}", f.report_id),
+        body: format!("{}\n\nFault: {} ({})\n{} reminds you that this fault is still waiting for your decision in Pending Approvals.{}",
+            report_line(f.report_id, &info), f.item, f.original_severity, sender_name, FOOTER),
+    })
+}
+
+pub fn notify_fault_reminder(conn: &rusqlite::Connection, reminder_id: i64, sender_name: &str) {
+    let rec: Option<i64> = conn
+        .query_row("SELECT fault_approval_id FROM mri_fault_reminders WHERE id = ?1", [reminder_id], |r| r.get(0))
+        .ok();
+    if let (Some(approval_id), Some(c)) = (rec, compose_fault_reminder(conn, reminder_id)) {
+        queue_fault_email(conn, "mri_fault", approval_id, c, sender_name);
+    }
+}
+
+/// 8.8: someone other than the submitter changed a submitted report. One email per editor
+/// per report per day, so a busy editing session does not send one email per field.
+pub fn compose_report_edited(conn: &rusqlite::Connection, report_id: i64, editor: &str, day: i64) -> Option<Composed> {
+    let info = report_info(conn, report_id)?;
+    Some(Composed {
+        event: "report-edited",
+        step: format!("{}:{}", day, editor.trim().to_lowercase()),
+        to: operator_email(conn, &info),
+        cc: vec![],
+        subject: format!("Your MR-I report #{} was changed after submission", report_id),
+        body: format!("{}\n\n{} changed your report after you submitted it. Open the report in MMS to see each change (Changes made after submission).{}",
+            report_line(report_id, &info), editor, FOOTER),
+    })
+}
+
+pub fn notify_report_edited(conn: &rusqlite::Connection, report_id: i64, editor: &str) {
+    let editor = editor.trim();
+    if editor.is_empty() {
+        return;
+    }
+    let submitter: String = conn
+        .query_row("SELECT COALESCE(submitted_by, '') FROM mri_reports WHERE id = ?1", [report_id], |r| r.get(0))
+        .unwrap_or_default();
+    if submitter.trim().eq_ignore_ascii_case(editor) {
+        return; // the operator changing their own report is not told about it
+    }
+    let day = now_secs() / 86_400;
+    if let Some(c) = compose_report_edited(conn, report_id, editor, day) {
+        let rid = report_id.to_string();
+        queue_or_log(conn, WorkflowEmail {
+            event: c.event, record_type: "mri_report", record_id: &rid, step: &c.step,
+            to: c.to, cc: c.cc, subject: c.subject, body: c.body,
+            triggered_by_user_id: user_id_by_name(conn, editor),
+        });
+    }
+}
+
+/// 8.9: an MOC exemption was created or revoked. Email the Maintenance Manager / FSM for
+/// the unit's country.
+pub fn compose_moc(conn: &rusqlite::Connection, exemption_id: i64) -> Option<Composed> {
+    let (asset_code, country, moc_ref, status, from, until, by_create, by_revoke, reason): (String, String, String, String, String, String, String, String, String) = conn
+        .query_row(
+            "SELECT COALESCE(a.asset_code, ''), COALESCE(a.country, ''), e.moc_reference, e.status, e.valid_from, e.valid_until,
+                    COALESCE(e.created_by, ''), COALESCE(e.revoked_by, ''), COALESCE(e.revoke_reason, '')
+             FROM asset_moc_exemptions e LEFT JOIN assets a ON a.id = e.asset_id WHERE e.id = ?1",
+            [exemption_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
+        )
+        .ok()?;
+    let revoked = status == "Revoked";
+    let unit = if asset_code.is_empty() { "unit".to_string() } else { asset_code.clone() };
+    let body = if revoked {
+        format!("Unit {} ({})\n\nMOC exemption {} was revoked by {}.\nReason: {}\nThe unit can no longer be deployed under this exemption.{}",
+            unit, country, moc_ref, by_revoke, reason, FOOTER)
+    } else {
+        format!("Unit {} ({})\n\nMOC exemption {} was recorded by {}, valid {} to {}.\nOpen the unit in the Asset Registry for the limitations and required controls.{}",
+            unit, country, moc_ref, by_create, from, until, FOOTER)
+    };
+    Some(Composed {
+        event: "moc-exemption",
+        step: if revoked { "revoked".to_string() } else { "created".to_string() },
+        to: role_emails_for_country(conn, "Maintenance Manager / FSM", &country),
+        cc: vec![],
+        subject: format!("MOC exemption {} for {}: {}", moc_ref, unit, if revoked { "revoked" } else { "recorded" }),
+        body,
+    })
+}
+
+pub fn notify_moc(conn: &rusqlite::Connection, exemption_id: i64, actor: &str) {
+    if let Some(c) = compose_moc(conn, exemption_id) {
+        queue_fault_email(conn, "moc_exemption", exemption_id, c, actor);
+    }
+}
+
+/// 8.10: a template step was logged. Submitted -> FSM (endorse); Endorsed -> RSDM (approve);
+/// Rejected or Approved -> the person who sent it for review.
+pub fn compose_template_step(conn: &rusqlite::Connection, log_id: i64) -> Option<Composed> {
+    let (template_id, action, by_name, note): (i64, String, String, String) = conn
+        .query_row(
+            "SELECT template_id, action, COALESCE(by_name, ''), COALESCE(note, '') FROM mri_template_approval_log WHERE id = ?1",
+            [log_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        )
+        .ok()?;
+    let name: String = conn
+        .query_row("SELECT template_name FROM mri_templates WHERE id = ?1", [template_id], |r| r.get(0))
+        .unwrap_or_else(|_| format!("Template #{}", template_id));
+    let preparer: Vec<String> = conn
+        .query_row(
+            "SELECT by_user_id FROM mri_template_approval_log WHERE template_id = ?1 AND action = 'Submitted' AND id <= ?2 ORDER BY id DESC LIMIT 1",
+            rusqlite::params![template_id, log_id],
+            |r| r.get::<_, Option<i64>>(0),
+        )
+        .ok()
+        .flatten()
+        .and_then(|id| user_email(conn, id))
+        .into_iter()
+        .collect();
+    let note_line = if note.trim().is_empty() { String::new() } else { format!("\nNote: {}", note.trim()) };
+    let (to, subject, what) = match action.as_str() {
+        "Submitted" => (emails_with_permission(conn, "mri_templates.endorse"),
+            format!("MR-I template \"{}\" sent for your review", name),
+            format!("{} sent it for review. Please endorse it or send it back (Administration -> MR-I templates).", by_name)),
+        "Endorsed" => (emails_with_permission(conn, "mri_templates.approve"),
+            format!("MR-I template \"{}\" endorsed - please approve", name),
+            format!("{} endorsed it. Please approve it or send it back (Administration -> MR-I templates).", by_name)),
+        "Rejected" => (preparer,
+            format!("MR-I template \"{}\" sent back", name),
+            format!("{} sent it back for changes.", by_name)),
+        "Approved" => (preparer,
+            format!("MR-I template \"{}\" approved and in use", name),
+            format!("{} approved it. It is now the template in use for its kind of unit.", by_name)),
+        _ => return None,
+    };
+    Some(Composed {
+        event: "template-step",
+        step: log_id.to_string(),
+        to,
+        cc: vec![],
+        subject,
+        body: format!("MR-I template: {}\n\n{}{}{}", name, what, note_line, FOOTER),
+    })
+}
+
+/// Queue a template email built with compose_template_step (used for Approved).
+pub fn queue_template_email(conn: &rusqlite::Connection, template_id: i64, c: Composed, actor: &str) {
+    queue_fault_email(conn, "mri_template", template_id, c, actor);
+}
+
+/// Call after log_template_action for Submitted, Endorsed, Rejected or Approved.
+pub fn notify_template_step(conn: &rusqlite::Connection, template_id: i64, actor: &str) {
+    let log_id: Option<i64> = conn
+        .query_row("SELECT MAX(id) FROM mri_template_approval_log WHERE template_id = ?1", [template_id], |r| r.get(0))
+        .ok()
+        .flatten();
+    if let Some(c) = log_id.and_then(|id| compose_template_step(conn, id)) {
+        queue_fault_email(conn, "mri_template", template_id, c, actor);
+    }
+}
+
 /// For the Test email screen: build a fault/repair email from the latest matching record
 /// on a report.
 fn compose_from_report(conn: &rusqlite::Connection, event: &str, report_id: i64, actor: &str) -> Option<Composed> {
@@ -1256,6 +1475,16 @@ fn compose_from_report(conn: &rusqlite::Connection, event: &str, report_id: i64,
         "repair-verified" => latest("SELECT fr.id FROM mri_fault_rectifications fr JOIN mri_fault_approvals fa ON fa.id = fr.fault_approval_id
                                      WHERE fa.report_id = ?1 AND fr.verified_date IS NOT NULL ORDER BY fr.id DESC LIMIT 1")
             .and_then(|id| compose_repair_verified(conn, id, actor)),
+        "fault-reminder" => latest("SELECT r.id FROM mri_fault_reminders r JOIN mri_fault_approvals fa ON fa.id = r.fault_approval_id
+                                    WHERE fa.report_id = ?1 ORDER BY r.id DESC LIMIT 1")
+            .and_then(|id| compose_fault_reminder(conn, id)),
+        "report-edited" => compose_report_edited(conn, report_id, actor, now_secs() / 86_400),
+        "moc-exemption" => latest("SELECT e.id FROM asset_moc_exemptions e JOIN mri_reports r ON r.asset_id = e.asset_id
+                                   WHERE r.id = ?1 ORDER BY e.id DESC LIMIT 1")
+            .and_then(|id| compose_moc(conn, id)),
+        "template-step" => latest("SELECT l.id FROM mri_template_approval_log l JOIN mri_reports r ON r.template_id = l.template_id
+                                   WHERE r.id = ?1 AND l.action IN ('Submitted', 'Endorsed', 'Rejected', 'Approved') ORDER BY l.id DESC LIMIT 1")
+            .and_then(|id| compose_template_step(conn, id)),
         _ => compose_report_email(conn, event, report_id, actor),
     }
 }
@@ -1300,8 +1529,8 @@ pub fn send_admin_test_email(
         None => (
             "test-plain".to_string(),
             None,
-            "[TEST] MMS test email".to_string(),
-            format!("This is a test email from MMS, sent by {} from Administration -> Email -> Outbox.", admin_name),
+            mark_test("MMS test email", "").0,
+            mark_test("", &format!("This is a test email from MMS, sent by {} from Administration -> Email -> Outbox.", admin_name)).1,
             None,
         ),
         Some(ev) => {
@@ -1318,8 +1547,8 @@ pub fn send_admin_test_email(
             (
                 format!("test-{}", c.event),
                 Some(rid.to_string()),
-                format!("[TEST] {}", c.subject),
-                format!("Would have gone to: {}\n(Simulated by {}; this test went only to the addresses typed on the Test email screen.)\n\n{}", real, admin_name, c.body),
+                mark_test(&c.subject, "").0,
+                mark_test("", &format!("Would have gone to: {}\n(Simulated by {}; this test went only to the addresses typed on the Test email screen.)\n\n{}", real, admin_name, c.body)).1,
                 Some(real),
             )
         }
@@ -1632,8 +1861,9 @@ mod tests {
         assert_eq!(d.status, "Queued");
         assert_eq!(d.to, v(&["tester@sprint-ae.com"]));
         assert!(d.cc.is_empty() && d.bcc.is_empty());
-        assert_eq!(d.subject, "[TEST] Report submitted");
-        assert!(d.body.starts_with("Would have gone to: To: js@sprint-pk.com; Cc: mgr@sprint-pk.com"));
+        assert_eq!(d.subject, "[TEST MESSAGE FROM MMS 2.0] Report submitted");
+        assert!(d.body.starts_with(TEST_LINE));
+        assert!(d.body.contains("Would have gone to: To: js@sprint-pk.com; Cc: mgr@sprint-pk.com"));
     }
 
     #[test]
@@ -1740,7 +1970,7 @@ mod tests {
         assert_eq!(to, "[\"tester@sprint-ae.com\"]");
         assert_eq!(status, "Queued");
         assert_eq!(mode, "Redirect");
-        assert!(subj.starts_with("[TEST]"));
+        assert!(subj.starts_with(TEST_TAG));
     }
 
     #[test]
@@ -1750,5 +1980,19 @@ mod tests {
         queue_workflow_email(&c, wf(&["jrxtasic@gmail.com"])).unwrap();
         let status: String = c.query_row("SELECT status FROM email_outbox", [], |r| r.get(0)).unwrap();
         assert_eq!(status, "Check needed");
+    }
+
+    #[test]
+    fn test_marker_in_every_mode_except_live() {
+        for mode in ["Dry run", "Redirect", "Allow-list"] {
+            let d = apply_mail_mode(mode, &v(&["a@sprint-ae.com"]), &[], &[], "S", "B", Some("a@sprint-ae.com"), &v(&["a@sprint-ae.com"]));
+            assert!(d.subject.starts_with(TEST_TAG), "{}", mode);
+            assert!(d.body.starts_with(TEST_LINE), "{}", mode);
+        }
+        let d = apply_mail_mode("Live", &v(&["a@sprint-ae.com"]), &[], &[], "S", "B", None, &[]);
+        assert_eq!(d.subject, "S");
+        assert_eq!(d.body, "B");
+        let (s1, b1) = mark_test("S", "B");
+        assert_eq!(mark_test(&s1, &b1), (s1.clone(), b1.clone()));
     }
 }

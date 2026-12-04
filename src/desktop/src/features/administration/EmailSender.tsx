@@ -18,8 +18,8 @@ interface MailModeSettings {
 
 const MODES: { value: string; text: string }[] = [
   { value: "Dry run", text: "Dry run: nothing is sent; the Outbox shows what would have been." },
-  { value: "Redirect", text: "Redirect (beta testing): each email goes only to the tester who triggered it, marked [TEST], listing who it would have gone to." },
-  { value: "Allow-list", text: "Allow-list (pilot): real emails, but only to the addresses on the pilot list below." },
+  { value: "Redirect", text: "Redirect (beta testing): each email goes only to the tester who triggered it, marked TEST MESSAGE FROM MMS 2.0, listing who it would have gone to." },
+  { value: "Allow-list", text: "Allow-list (pilot): real emails, but only to the addresses on the pilot list below, marked TEST MESSAGE FROM MMS 2.0." },
   { value: "Live", text: "Live (go-live): normal sending to the real recipients." },
 ];
 

@@ -116,7 +116,7 @@ function TestEmailPanel({ userId, onSent }: { userId: number; onSent: () => void
             <label style={field}>
               MR-I report number
               <input value={reportId} onChange={(e) => setReportId(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric" style={{ maxWidth: 160 }} />
-              <span style={{ fontSize: 12, opacity: 0.7 }}>The real email for that report is built, but it goes only to the addresses above, marked [TEST].</span>
+              <span style={{ fontSize: 12, opacity: 0.7 }}>The real email for that report is built, but it goes only to the addresses above, marked TEST MESSAGE FROM MMS 2.0.</span>
             </label>
           )}
           <span style={{ fontSize: 12, opacity: 0.7 }}>Separate several addresses with commas. Only sprint-ae.com, sprint-iq.com, sprint-pk.com and albinalisprint-ksa.com are allowed; at most 20 in total.</span>
