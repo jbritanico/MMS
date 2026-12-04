@@ -1138,6 +1138,152 @@ fn c44_crash_hold(r: &mut Run, w: &W) {
     r.eq("44", "fixture rows removed", obs("id IN (?1, ?2)", &[&y, &z]).len(), 0);
 }
 
+// ================================================================ 37 (B14): email steps in the app log
+
+fn log_text() -> String {
+    let mut files: Vec<PathBuf> = std::fs::read_dir("logs").map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+    files.sort();
+    files.iter().filter_map(|p| std::fs::read_to_string(p).ok()).collect::<Vec<_>>().join("\n")
+}
+/// The Support viewer's line format (bundleFormat.ts LINE_RE), checked by hand (no regex crate).
+fn viewer_format(l: &str) -> bool {
+    let b = l.as_bytes();
+    if b.len() < 24 {
+        return false;
+    }
+    let digits = |r: std::ops::Range<usize>| b[r].iter().all(|c| c.is_ascii_digit());
+    let date_ok = digits(0..4) && b[4] == b'-' && digits(5..7) && b[7] == b'-' && digits(8..10) && b[10] == b' '
+        && digits(11..13) && b[13] == b':' && digits(14..16) && b[16] == b':' && digits(17..19);
+    let mut rest = &l[19..];
+    if let Some(ms) = rest.strip_prefix('.') {
+        rest = ms.trim_start_matches(|c: char| c.is_ascii_digit());
+    }
+    let rest = rest.strip_prefix(" UTC").unwrap_or(rest);
+    date_ok && ["INFO", "WARN", "ERROR", "PANIC"].iter().any(|lv| rest.starts_with(&format!(" {} [", lv)))
+}
+/// A full address: '@' with a real local part before it (a masked "*@domain" is fine).
+fn full_address(l: &str) -> Option<String> {
+    let c: Vec<char> = l.chars().collect();
+    for (j, ch) in c.iter().enumerate() {
+        if *ch == '@' && j > 0 {
+            let p = c[j - 1];
+            if (p.is_ascii_alphanumeric() || "._%+-'".contains(p)) && !(p == '*' ) {
+                let from = j.saturating_sub(20);
+                return Some(c[from..(j + 20).min(c.len())].iter().collect());
+            }
+        }
+    }
+    None
+}
+/// Anything that looks like a secret or token: a long unbroken run of key characters.
+fn secret_like(l: &str) -> Option<String> {
+    for w in l.split(|ch: char| !(ch.is_ascii_alphanumeric() || "_~.-+/=".contains(ch))) {
+        if w.len() >= 32 && w.chars().filter(|c| c.is_ascii_digit()).count() >= 3 && w.chars().any(|c| c.is_ascii_alphabetic()) {
+            return Some(w.to_string());
+        }
+    }
+    for bad in ["client_secret", "access_token", "Bearer ", "eyJ", "Authorization"] {
+        if l.contains(bad) {
+            return Some(bad.to_string());
+        }
+    }
+    None
+}
+
+fn c37_email_log(r: &mut Run, w: &W) {
+    let text = log_text();
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    let email_lines: Vec<&str> = lines.iter().copied().filter(|l| l.contains("[rust] EMAIL ")).collect();
+    r.ev("37", format!("test log: {} lines, {} EMAIL lines", lines.len(), email_lines.len()));
+    for l in email_lines.iter().take(6) {
+        r.ev("37", l.to_string());
+    }
+
+    // Format: every line can be read by the Support viewer (the old "WARN EMAIL ..." could not).
+    let bad_format: Vec<&&str> = lines.iter().filter(|l| !viewer_format(l)).collect();
+    r.ok("37", "every log line is in the Support viewer format (<time> <LEVEL> [rust] ...)", bad_format.is_empty(), format!("{:?}", bad_format.iter().take(3).collect::<Vec<_>>()));
+
+    // (a) Each queued email has its Queued line, with the status, mode and domains.
+    let rows = obs("dedupe_key NOT LIKE 'e2e-fixture%'", &[]);
+    let mut missing = vec![];
+    for o in &rows {
+        let want = format!("EMAIL queued #{} event={} status={} mode={} to={} cc={}", o.id, o.event, o.status, o.mode, mail::domains(&o.to), mail::domains(&o.cc));
+        if !email_lines.iter().any(|l| l.contains(&want)) {
+            missing.push(want);
+        }
+    }
+    r.ok("37", &format!("(a) all {} outbox rows have their 'EMAIL queued' line (id, event, status, mode, domains)", rows.len()), missing.is_empty(), format!("{:?}", missing.iter().take(3).collect::<Vec<_>>()));
+    let queued_lines = email_lines.iter().filter(|l| l.contains("EMAIL queued #")).count();
+    r.eq("37", "(a) exactly one 'EMAIL queued' line per row (repeats and rolled-back probes add none)", queued_lines, rows.len());
+    r.ok("37", "(a) workflow emails say test=no, the Administrator's test emails test=yes", email_lines.iter().filter(|l| l.contains("EMAIL queued #")).all(|l| l.ends_with(" test=no") || (l.contains("event=test-") && l.ends_with(" test=yes"))), "");
+
+    // (b) Nothing private: no full address, subject, body, secret or token.
+    let addr: Vec<String> = lines.iter().filter_map(|l| full_address(l)).collect();
+    r.ok("37", "(b) no line contains a full email address", addr.is_empty(), format!("{:?}", addr.iter().take(3).collect::<Vec<_>>()));
+    let mut leaked = vec![];
+    for o in obs("1 = 1", &[]) {
+        let subj = o.subject.trim_start_matches(mail::TEST_TAG).trim();
+        if subj.len() >= 12 && text.contains(subj) {
+            leaked.push(format!("subject of #{}", o.id));
+        }
+        for bl in o.body.lines().map(str::trim).filter(|b| b.len() >= 20) {
+            if text.contains(bl) {
+                leaked.push(format!("body line of #{}: {:?}", o.id, &bl[..bl.len().min(40)]));
+            }
+        }
+    }
+    r.ok("37", "(b) no subject or body text of any outbox row is in the log", leaked.is_empty(), format!("{:?}", leaked.iter().take(3).collect::<Vec<_>>()));
+    let secret: Vec<String> = lines.iter().filter_map(|l| secret_like(l)).collect();
+    r.ok("37", "(b) nothing that looks like a secret or token", secret.is_empty(), format!("{:?}", secret.iter().take(3).collect::<Vec<_>>()));
+    r.ok("37", "(b) the test marker text is not in the log either", !text.contains(mail::TEST_LINE), "");
+
+    // Queue problems (33.11 probes) are now readable WARN lines.
+    r.ok("37", "the 33.11 probes wrote readable 'WARN [rust] EMAIL queue failed' lines", email_lines.iter().any(|l| l.contains(" WARN [rust] EMAIL queue failed: event=")), "");
+    // Administrator actions and start-up hold (from setup and 44).
+    for (what, needle) in [
+        ("Mail mode change", "EMAIL mail mode Redirect -> Dry run, pilot list 0 (-) (user "),
+        ("Pause", "EMAIL outbox paused (user "),
+        ("start-up hold (44)", " WARN [rust] EMAIL interrupted sends held as Check needed: 1"),
+        ("Retry (44)", "EMAIL admin retry #"),
+        ("Cancel (44)", "EMAIL admin cancel #"),
+    ] {
+        r.ok("37", &format!("line for {}", what), email_lines.iter().any(|l| l.contains(needle)), needle);
+    }
+    r.ok("37", "refused Administrator actions (46) wrote no EMAIL admin lines for other users", !email_lines.iter().any(|l| (l.contains("EMAIL admin") || l.contains("EMAIL outbox") || l.contains("EMAIL mail mode")) && !l.contains(&format!("(user {})", w.admin))), "");
+
+    // (c) Send outcomes (no sending: log_attempt_outcome is fed a simulated result).
+    let now = now_secs();
+    let busy = mail::SendError { retryable: true, retry_after_secs: Some(120), message: "Microsoft Graph is busy (503).".into() };
+    let o = mail::outcome_after_attempt(2, &Err(busy.clone()), now);
+    mail::log_attempt_outcome(990001, 2, &Err(busy), &o, 850, now);
+    let rbac = mail::SendError { retryable: false, retry_after_secs: None, message: "Tenant 2 refused to send as mms@sprint-hq.com (403). Check the Exchange RBAC role assignment for MMS Mailer (Runbook). ErrorAccessDenied: Access to OData is disabled for user@sprint-ae.com".into() };
+    let o2 = mail::outcome_after_attempt(1, &Err(rbac.clone()), now);
+    mail::log_attempt_outcome(990002, 1, &Err(rbac), &o2, 410, now);
+    let o3 = mail::outcome_after_attempt(1, &Ok(()), now);
+    mail::log_attempt_outcome(990003, 1, &Ok(()), &o3, 640, now);
+    let after = log_text();
+    let find = |id: &str| after.lines().find(|l| l.contains(id)).unwrap_or("").to_string();
+    let l1 = find("#990001 ");
+    let next = format!("next={} (in 120 s)", crate::diag::utc_text(now + 120));
+    r.ok("37", "(c) retryable failure: WARN line with try, retryable=yes, next attempt time, status Queued, safe reason",
+        l1.contains(" WARN [rust] EMAIL send failed #990001 try=2 retryable=yes ") && l1.contains(&next) && l1.contains("status=Queued reason=Microsoft Graph is busy (503)."), l1.clone());
+    let l2 = find("#990002 ");
+    r.ok("37", "(c) non-retryable 403: WARN line, retryable=no, next=none, status Failed, reason with addresses masked",
+        l2.contains(" WARN [rust] EMAIL send failed #990002 try=1 retryable=no next=none status=Failed reason=Tenant 2 refused to send as *@sprint-hq.com (403).")
+            && !l2.contains("mms@") && !l2.contains("user@"), l2.clone());
+    let l3 = find("#990003 ");
+    r.ok("37", "Sent: INFO line with try and duration", l3.contains(" INFO [rust] EMAIL sent #990003 try=1 ms=640"), l3.clone());
+    r.ev("37", l1);
+    r.ev("37", l2);
+    r.ev("37", l3);
+
+    // Safety net for every log line (diag::write_lines), e.g. a screen error that quotes an address.
+    crate::diag::write_lines(&["2026-12-04 10:00:00.000 ERROR [Outbox] Command send_admin_test_email: Not allowed: someone.else@gmail.com. MMS only sends to sprint-ae.com".to_string()]);
+    let after = log_text();
+    let l4 = after.lines().rev().find(|l| l.contains("Command send_admin_test_email: Not allowed:")).unwrap_or("").to_string();
+    r.ok("37", "any line written to the log keeps only the domain of an address", l4.contains("Not allowed: *@gmail.com.") && !l4.contains("someone.else"), l4);
+}
+
 fn probe_rollback<R>(f: impl FnOnce() -> R) -> R {
     let _ = batch("SAVEPOINT e2e_probe;");
     let out = f();
@@ -1232,6 +1378,8 @@ fn email_part1_main() {
     println!("\n== 44 crash hold");
     c44_crash_hold(&mut r, &w);
     r.warn_lines_after = warn_lines();
+    println!("\n== 37 email steps in the app log");
+    c37_email_log(&mut r, &w);
 
     // Safety: apart from the 43 fixture (checked and removed by the restart test), every row is
     // a Dry run row that was never attempted.
@@ -1304,9 +1452,27 @@ fn csv(s: &str) -> String {
 }
 
 fn write_csv(r: &Run) {
-    let order = ["33.1", "33.2", "33.3", "33.4", "33.5", "33.6", "33.7", "33.8", "33.9", "33.10", "33.11", "41", "42", "43", "44", "46", "A29", "40", "setup", "safety"];
+    let order = ["33.1", "33.2", "33.3", "33.4", "33.5", "33.6", "33.7", "33.8", "33.9", "33.10", "33.11", "41", "42", "43", "44", "46", "A29", "37", "40", "setup", "safety"];
     let date = today("");
     let mut out = String::from("item,status,checks,evidence,notes,proposed fix,date\r\n");
+    // Item 69 was done outside this test (Phase 1 of EMAIL_TESTS_BRIEF.md); kept here so a re-run
+    // reproduces the whole file.
+    out.push_str(&format!("{},Pass,{},{},{},{},{}\r\n", csv("69"),
+        csv("mri_matrix_backend.rs compiles: ok; prep_clean_db.rs compiles: ok; mri_matrix_backend runs (93 Pass / 4 Fail / 7 UI only, see 40): ok; no check or expected result changed: ok"),
+        csv("Inputs added only: set_mri_fault_approval_decision rectifier_user_id = None; MriFaultRectificationUpdate awaited_part = None, assigned_technician_user_id = None; verify_mri_fault_rectification action_taken = test text (Action Taken is now checked before the function-test / repair-date rules, so a non-empty text keeps each refusal check on its own rule); purge_mri_reports admin user id + MOC reference + approver. Test setup added: Mail mode Dry run before the first action and an end-of-run outbox safety assertion."),
+        csv("prep_clean_db compiled but not run (it rebuilds e2e/run/assets.start.db). The include!/mod lookup problem in the brief did not occur."),
+        csv(""), date));
+    let extra = |item: &str| -> (&str, &str) {
+        match item {
+            "33.5" => ("Normal use: assign at decision -> Disantha emailed; change to Abdulla -> Abdulla emailed; same person saved again -> no email. Edge case (two assignees within the same second) failed on the first run on 4 Dec (the dedupe step was assigned_at only); fixed with Jess's approval in mail.rs compose_repair_assigned (step = assigned_at + assignee user id) and now passes.",
+                       "Applied 4 Dec 2026 (approved by Jess, option a): mail.rs compose_repair_assigned step = format!(\"{}:{}\", assigned_at, assignee id). No other app change."),
+            "33.9" => ("", "None. Decision 4 Dec 2026: no separate email when MMS closes an exemption automatically (Manual 6.1.5); the test checks that none is sent."),
+            "40" => ("Email walk: every step returned the same message as before and saved the same data (also checked with the outbox missing/locked, 33.11). No success message in lib.rs changed since 257b81a (before the email work). Backend matrix (mri_matrix_backend, Dry run, re-run after the 33.5 fix with identical results): 93 Pass, 4 Fail, 7 UI only vs 97 Pass, 7 UI only on 7 Nov; the 4 differences are not caused by email: S4 and G6 Administrator now holds review permissions (40adcb8, 24 Nov, Tier 0 full access), G3 header locked after submit (f974493, 23 Nov, FB-006), S5 CA running value 27 = days since the 7 Nov starting database. Matrix run created 46 outbox rows, all Dry run, 0 attempts.",
+                     "No app fix. Update the test matrix expectations for S4, G6 (Administrator full access) and G3 (header locked after submit); re-run prep_clean_db or accept CA days for S5 (Jess to decide)."),
+            "37" => ("Brief B (step 37, B14): every email step writes one line to the app log in the Support viewer format; recipient domains with counts only. The Support viewer's Action replay shows EMAIL lines (SupportViewer.tsx). Sending itself is checked by Jess (Brief B Phase 3).", ""),
+            _ => ("", ""),
+        }
+    };
     for name in order {
         let Some(i) = r.items.iter().find(|x| x.item == name) else { continue };
         let status = if i.blocked.is_some() || i.checks.is_empty() {
@@ -1317,11 +1483,12 @@ fn write_csv(r: &Run) {
             "Fail"
         };
         let checks = i.checks.iter().map(|c| format!("{}: {}{}", c.label, if c.ok { "ok" } else { "FAIL" }, if c.ok { String::new() } else { format!(" ({})", c.detail) })).collect::<Vec<_>>().join("; ");
-        let mut notes = i.notes.join(" ");
+        let (pre, fix) = extra(name);
+        let mut notes = format!("{} {}", pre, i.notes.join(" ")).trim().to_string();
         if let Some(b) = &i.blocked {
             notes = format!("BLOCKED: {} {}", b, notes);
         }
-        out.push_str(&format!("{},{},{},{},{},{},{}\r\n", csv(name), status, csv(&checks), csv(&i.evidence.join(" | ")), csv(&notes), csv(""), date));
+        out.push_str(&format!("{},{},{},{},{},{},{}\r\n", csv(name), status, csv(&checks), csv(&i.evidence.join(" | ")), csv(&notes), csv(fix), date));
     }
     let path = repo_root().join("e2e/results/email_part1.csv");
     std::fs::write(&path, out).unwrap();

@@ -621,7 +621,7 @@ function ReplayTab({ logs }: { logs?: LogData }) {
   if (!logs) return <NoLogs logs={logs} />;
   if (!logs.sessions.length) return <Empty>No sessions in the log.</Empty>;
   const cur = logs.sessions.find((s) => s.n === session) ?? logs.sessions[0];
-  const evs = logs.events.filter((e) => e.session === cur.n && (e.line.kind === "STEP" || e.line.level === "ERROR" || e.line.level === "PANIC" || (e.line.kind === "CALL" && (!e.line.call?.ok || withCalls)) || (e.line.where === "rust" && /^(Session|Support bundle|Refused)/.test(e.line.text))));
+  const evs = logs.events.filter((e) => e.session === cur.n && (e.line.kind === "STEP" || e.line.level === "ERROR" || e.line.level === "PANIC" || (e.line.kind === "CALL" && (!e.line.call?.ok || withCalls)) || (e.line.where === "rust" && /^(Session|Support bundle|Refused|EMAIL)/.test(e.line.text))));
   const dup = (e: Ev, i: number) => {
     if (e.line.level !== "ERROR") return false;
     const m = /^Command (\S+): /.exec(e.line.text);

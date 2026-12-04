@@ -242,7 +242,7 @@ function Outbox() {
                 {confirmRetry === r.id && (
                   <tr><td colSpan={8} className="ob-warn">
                     {r.last_error?.startsWith("MMS closed while")
-                      ? "MMS closed while this email was being sent, so it may already have arrived. Check the Sent Items of mms@sprint-hq.com first. Retry only if it is not there."
+                      ? "MMS closed while this email was being sent, so it may already have arrived. Check message trace (tenant 2) or the test inbox first. Retry only if it is not there."
                       : "Retry sends this email again to the addresses shown."}
                   </td></tr>
                 )}

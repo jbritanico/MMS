@@ -190,6 +190,8 @@ pub fn save_email_sender_settings(
     write_setting(&conn, "tenant_id", &tenant_id, user_id)?;
     write_setting(&conn, "client_id", &client_id, user_id)?;
     write_setting(&conn, "sender", &sender, user_id)?;
+    // A changed secret (or IDs) must take effect at once, not after the cached sign-in expires.
+    clear_token();
     match secret {
         Some(value) => {
             secret_entry()?
@@ -211,6 +213,8 @@ pub fn remove_email_sender_secret(user_id: i64) -> Result<String, String> {
         Err(_) => return Err("The secret could not be removed from Windows Credential Manager.".to_string()),
     }
     let _ = conn.execute("DELETE FROM email_settings WHERE key = 'secret_saved_at'", []);
+    // Without the secret, nothing may still be sent with the sign-in cached before.
+    clear_token();
     Ok("The secret was removed from this Windows account. MMS cannot send emails until it is entered again.".to_string())
 }
 
@@ -631,6 +635,7 @@ pub fn set_mail_mode(user_id: i64, mode: String, pilot_list: Vec<String>) -> Res
             rusqlite::params![crate::chrono_now(), user_id, old_mode, mode, pilot_json],
         )
         .map_err(|e| e.to_string())?;
+        elog("INFO", format!("EMAIL mail mode {} -> {}, pilot list {} ({}) (user {})", old_mode, mode, pilot.len(), domains(&pilot), user_id));
     }
     Ok(format!("Mail mode is now {}.", mode))
 }
@@ -692,12 +697,17 @@ fn parse_list(json: &str) -> Vec<String> {
 /// At start-up: emails left "Sending" by a closed MMS are held for the Administrator.
 pub fn hold_interrupted_sends() {
     if let Ok(conn) = crate::get_connection() {
-        let _ = conn.execute(
-            "UPDATE email_outbox SET status = 'Check needed',
-                 last_error = 'MMS closed while this email was being sent. Check the Sent Items of the sender mailbox before using Retry.'
-             WHERE status = 'Sending'",
-            [],
-        );
+        let n = conn
+            .execute(
+                "UPDATE email_outbox SET status = 'Check needed',
+                     last_error = 'MMS closed while this email was being sent. Check message trace (tenant 2) or the test inbox before using Retry.'
+                 WHERE status = 'Sending'",
+                [],
+            )
+            .unwrap_or(0);
+        if n > 0 {
+            elog("WARN", format!("EMAIL interrupted sends held as Check needed: {}", n));
+        }
     }
 }
 
@@ -741,9 +751,14 @@ fn record_outcome(id: i64, o: &AttemptOutcome) {
 /// Send at most one email. Returns true if one was attempted (so the worker can go again at once).
 pub async fn process_one() -> bool {
     let Some((id, attempts, email)) = claim_next() else { return false };
+    elog("INFO", format!("EMAIL send attempt #{} try={}", id, attempts));
+    let started = std::time::Instant::now();
     let result = send_email(&email).await;
-    let outcome = outcome_after_attempt(attempts, &result, now_secs());
+    let ms = started.elapsed().as_millis() as i64;
+    let now = now_secs();
+    let outcome = outcome_after_attempt(attempts, &result, now);
     record_outcome(id, &outcome);
+    log_attempt_outcome(id, attempts, &result, &outcome, ms, now);
     true
 }
 
@@ -862,7 +877,12 @@ pub fn queue_workflow_email(conn: &rusqlite::Connection, e: WorkflowEmail) -> Re
     if d.to.is_empty() && d.cc.is_empty() && d.status == "Queued" {
         d.status = "Check needed".to_string();
     }
-    insert_row(conn, &key, e.event, e.record_type, e.record_id, &d, &mode, false, e.triggered_by_user_id)
+    let inserted = insert_row(conn, &key, e.event, e.record_type, e.record_id, &d, &mode, false, e.triggered_by_user_id)?;
+    if inserted {
+        let refused = to.iter().chain(cc.iter()).filter(|a| !is_allowed_recipient(a)).count();
+        log_queued(conn.last_insert_rowid(), e.event, &d, &mode, refused, false);
+    }
+    Ok(inserted)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -878,6 +898,7 @@ pub async fn send_test_connection_email(user_id: i64) -> Result<String, String> 
         user_email(&conn, user_id).unwrap_or_default().trim().to_lowercase()
     }; // database released before the network call
     if !is_allowed_recipient(&to) {
+        elog("INFO", format!("EMAIL connection test failed (user {}): the user's email is not on an allowed domain", user_id));
         return Err(format!(
             "Your MMS user email ({}) is not on an allowed domain, so the test email cannot be sent to it. Update it in People -> Users.",
             if to.is_empty() { "empty" } else { to.as_str() }
@@ -891,8 +912,14 @@ pub async fn send_test_connection_email(user_id: i64) -> Result<String, String> 
         body: mark_test("", "This is a test email from MMS (Administration -> Email sender -> Send test email).\n\nIf you received it, MMS can sign in to tenant 2 and send as the configured sender.").1,
     };
     match send_email(&email).await {
-        Ok(()) => Ok(format!("Test email sent to {}. Check that inbox (and Junk) for a message from the sender address.", to)),
-        Err(e) => Err(format!("Test email not sent. {}", e.message)),
+        Ok(()) => {
+            elog("INFO", format!("EMAIL connection test sent to={} (user {})", domains(&email.to), user_id));
+            Ok(format!("Test email sent to {}. Check that inbox (and Junk) for a message from the sender address.", to))
+        }
+        Err(e) => {
+            elog("INFO", format!("EMAIL connection test failed (user {}): {}", user_id, safe_reason(&e.message)));
+            Err(format!("Test email not sent. {}", e.message))
+        }
     }
 }
 
@@ -962,7 +989,63 @@ fn role_emails_for_country(conn: &rusqlite::Connection, role: &str, country: &st
 }
 
 fn log_queue_problem(event: &str, record_id: i64, err: &str) {
-    crate::diag::write_lines(&[format!("WARN EMAIL queue failed: event={} record={} error={}", event, record_id, err)]);
+    elog("WARN", format!("EMAIL queue failed: event={} record={} error={}", event, record_id, safe_reason(err)));
+}
+
+// ---------------------------------------------------------------------------------------
+// Email steps in the app log (step 37, B14). One short line per step, in the Rust log format
+// so a support bundle and the Support viewer show it. Recipient DOMAINS with counts only:
+// never a full address, subject, body, secret or token. Logging never fails an action.
+// ---------------------------------------------------------------------------------------
+
+fn elog(level: &str, msg: String) {
+    crate::diag::log_rust(level, &msg);
+}
+
+/// "sprint-ae.com x2, sprint-iq.com x1" (first-seen order), or "-" for an empty list.
+pub fn domains(list: &[String]) -> String {
+    let mut seen: Vec<(String, usize)> = Vec::new();
+    for a in list {
+        let d = a.trim().rsplit_once('@').map(|(_, d)| d.to_lowercase()).unwrap_or_else(|| "?".to_string());
+        match seen.iter_mut().find(|(x, _)| *x == d) {
+            Some((_, n)) => *n += 1,
+            None => seen.push((d, 1)),
+        }
+    }
+    if seen.is_empty() {
+        return "-".to_string();
+    }
+    seen.iter().map(|(d, n)| format!("{} x{}", d, n)).collect::<Vec<_>>().join(", ")
+}
+
+/// A reason that is safe to log: addresses cut to their domain, at most 200 characters.
+fn safe_reason(s: &str) -> String {
+    crate::diag::mask_addresses(s).chars().take(200).collect()
+}
+
+fn log_queued(id: i64, event: &str, d: &ModeDecision, mode: &str, refused: usize, is_test: bool) {
+    elog("INFO", format!(
+        "EMAIL queued #{} event={} status={} mode={} to={} cc={} bcc={} refused={} test={}",
+        id, event, d.status, mode, domains(&d.to), domains(&d.cc), domains(&d.bcc), refused, if is_test { "yes" } else { "no" }
+    ));
+}
+
+/// Log line for the end of one send attempt (called by process_one; public so the tests can
+/// check it without sending anything).
+pub fn log_attempt_outcome(id: i64, attempt: i64, result: &Result<(), SendError>, o: &AttemptOutcome, ms: i64, now: i64) {
+    match result {
+        Ok(()) => elog("INFO", format!("EMAIL sent #{} try={} ms={}", id, attempt, ms)),
+        Err(e) => {
+            let next = match o.next_attempt_at {
+                Some(t) => format!("{} (in {} s)", crate::diag::utc_text(t), t - now),
+                None => "none".to_string(),
+            };
+            elog("WARN", format!(
+                "EMAIL send failed #{} try={} retryable={} next={} status={} reason={}",
+                id, attempt, if e.retryable { "yes" } else { "no" }, next, o.status, safe_reason(&e.message)
+            ));
+        }
+    }
 }
 
 fn queue_or_log(conn: &rusqlite::Connection, e: WorkflowEmail) {
@@ -1565,7 +1648,9 @@ pub fn send_admin_test_email(
         note: None,
     };
     let key = manual_key(&event_code, user_id);
-    insert_row(&conn, &key, &event_code, "mri_report", record_id.as_deref().unwrap_or(""), &d, &mode, true, Some(user_id))?;
+    if insert_row(&conn, &key, &event_code, "mri_report", record_id.as_deref().unwrap_or(""), &d, &mode, true, Some(user_id))? {
+        log_queued(conn.last_insert_rowid(), &event_code, &d, &mode, 0, true);
+    }
     let paused = read_setting(&conn, "outbox_paused").as_deref() == Some("1");
     Ok(if status == "Dry run" {
         "Mail mode is Dry run, so nothing was sent. The test email is in the Outbox as Dry run.".to_string()
@@ -1697,6 +1782,7 @@ pub fn retry_outbox_email(user_id: i64, id: i64) -> Result<String, String> {
         rusqlite::params![id, now_secs().to_string()],
     )
     .map_err(|e| e.to_string())?;
+    elog("INFO", format!("EMAIL admin retry #{} -> Queued (user {})", id, user_id));
     Ok("Email queued again. It will be sent within a minute if MMS is online.".to_string())
 }
 
@@ -1713,6 +1799,7 @@ pub fn cancel_outbox_email(user_id: i64, id: i64) -> Result<String, String> {
         )
         .map_err(|e| e.to_string())?;
     if n == 1 {
+        elog("INFO", format!("EMAIL admin cancel #{} -> Cancelled (user {})", id, user_id));
         Ok("Email cancelled. It will not be sent.".to_string())
     } else {
         Err("This email is being sent or was already sent or cancelled, so it cannot be cancelled.".to_string())
@@ -1724,6 +1811,7 @@ pub fn set_outbox_paused(user_id: i64, paused: bool) -> Result<String, String> {
     let conn = crate::get_connection()?;
     require_admin(&conn, user_id)?;
     write_setting(&conn, "outbox_paused", if paused { "1" } else { "0" }, user_id)?;
+    elog("INFO", format!("EMAIL outbox {} (user {})", if paused { "paused" } else { "resumed" }, user_id));
     Ok(if paused {
         "Outbox paused. Nothing is sent until you resume; new emails still wait in the outbox.".to_string()
     } else {
@@ -1844,6 +1932,15 @@ mod tests {
     }
 
     fn v(a: &[&str]) -> Vec<String> { a.iter().map(|s| s.to_string()).collect() }
+
+    #[test]
+    fn log_shows_domains_and_counts_only() {
+        assert_eq!(domains(&v(&["a@sprint-ae.com", "B@Sprint-AE.com", "c@sprint-iq.com"])), "sprint-ae.com x2, sprint-iq.com x1");
+        assert_eq!(domains(&[]), "-");
+        assert_eq!(domains(&v(&["no-at-sign"])), "? x1");
+        assert!(!safe_reason("Tenant 2 refused to send as mms@sprint-hq.com (403).").contains("mms@"));
+        assert_eq!(safe_reason(&"x".repeat(500)).len(), 200);
+    }
 
     #[test]
     fn allowed_domains_only() {

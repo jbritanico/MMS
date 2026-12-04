@@ -86,8 +86,64 @@ fn civil(secs: i64) -> (i64, u32, u32, u32, u32, u32) {
     (y, m, d, (rem / 3600) as u32, ((rem % 3600) / 60) as u32, (rem % 60) as u32)
 }
 fn stamp() -> String {
-    let (y, m, d, hh, mm, ss) = civil(now_secs());
+    utc_text(now_secs())
+}
+
+/// Unix seconds as "2026-11-19 08:00:00 UTC" (the Rust log time format).
+pub fn utc_text(secs: i64) -> String {
+    let (y, m, d, hh, mm, ss) = civil(secs);
     format!("{y:04}-{m:02}-{d:02} {hh:02}:{mm:02}:{ss:02} UTC")
+}
+
+/// One Rust-side log line in the format the Support viewer reads:
+/// "<UTC time> <LEVEL> [rust] <message>". Never fails the caller.
+pub fn log_rust(level: &str, msg: &str) {
+    write_lines(&[format!("{} {} [rust] {}", stamp(), level, msg)]);
+}
+
+/// Replaces the local part of every email address with "*", so only the domain is kept
+/// ("jess@sprint-ae.com" -> "*@sprint-ae.com"). Applied to every log line (step 37): no full
+/// address is ever written to the log or a support bundle.
+pub fn mask_addresses(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let is_local = |c: char| c.is_ascii_alphanumeric() || "._%+-'".contains(c);
+    let is_domain = |c: char| c.is_ascii_alphanumeric() || c == '.' || c == '-';
+    let mut hide = vec![false; chars.len()];
+    for (j, c) in chars.iter().enumerate() {
+        if *c != '@' {
+            continue;
+        }
+        let mut k = j;
+        while k > 0 && is_local(chars[k - 1]) {
+            k -= 1;
+        }
+        let mut e = j + 1;
+        while e < chars.len() && is_domain(chars[e]) {
+            e += 1;
+        }
+        let domain: String = chars[j + 1..e].iter().collect();
+        let domain = domain.trim_end_matches(['.', '-']);
+        let looks_like_domain = domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.');
+        if k < j && looks_like_domain && !(j - k == 1 && chars[k] == '*') {
+            for h in hide.iter_mut().take(j).skip(k) {
+                *h = true;
+            }
+        }
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if hide[i] {
+            out.push('*');
+            while i < chars.len() && hide[i] {
+                i += 1;
+            }
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    out
 }
 fn today_log() -> PathBuf {
     let (y, m, d, ..) = civil(now_secs());
@@ -104,7 +160,7 @@ pub fn write_lines(lines: &[String]) {
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
         for l in lines {
-            let _ = writeln!(f, "{}", l.replace(['\r', '\n'], " ¶ "));
+            let _ = writeln!(f, "{}", mask_addresses(&l.replace(['\r', '\n'], " ¶ ")));
         }
     }
 }
@@ -726,6 +782,14 @@ fn file_len(p: &Path) -> u64 {
     std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
 }
 
+/// Adds one log file to a support bundle with every address cut to its domain (step 37), so
+/// older log files written before masking existed cannot leak a full address either. The file
+/// on disk is only read, never changed.
+fn add_masked_log<W: std::io::Write + std::io::Seek>(w: &mut BundleWriter<W>, path_in_bundle: &str, src: &Path) -> Result<(), String> {
+    let bytes = std::fs::read(src).map_err(|e| format!("Could not read {}: {e}", src.display()))?;
+    w.add_text(path_in_bundle, &mask_addresses(&String::from_utf8_lossy(&bytes)))
+}
+
 /// Picks the newest log days that fit in `raw_budget` bytes; always keeps today's.
 fn choose_log_days(days: &[(PathBuf, Option<PathBuf>)], raw_budget: u64) -> (usize, usize) {
     let mut used = 0u64;
@@ -767,6 +831,45 @@ fn filter_value(table: &str, col: &str, v: &Value) -> Option<(Value, &'static st
         return Some((json!(format!("<file left out, {} characters>", text.len())), "embedded file"));
     }
     None
+}
+
+/// Cuts every address in every string of a JSON value to its domain (mask_addresses), in place.
+/// Works on the values, not the JSON text, so the result is always valid JSON.
+/// Returns how many strings changed.
+fn mask_json(v: &mut Value) -> usize {
+    match v {
+        Value::String(s) => {
+            let m = mask_addresses(s);
+            if m != *s {
+                *s = m;
+                1
+            } else {
+                0
+            }
+        }
+        Value::Array(a) => a.iter_mut().map(mask_json).sum(),
+        Value::Object(o) => o.values_mut().map(mask_json).sum(),
+        _ => 0,
+    }
+}
+
+/// screen.json for a bundle: the screen's record with every address cut to its domain
+/// (its recent errors can quote one). Returns the bytes and how many values were masked.
+fn masked_screen_part(screen: &Value) -> (Vec<u8>, usize) {
+    let mut v = screen.clone();
+    let n = mask_json(&mut v);
+    (serde_json::to_vec_pretty(&v).unwrap_or_default(), n)
+}
+
+/// The optional full backup for a bundle: the existing safety filter, then every address cut
+/// to its domain (users' emails, outbox recipients, ...). Returns what was left out or changed.
+fn filter_backup_for_bundle(backup: &mut Value) -> Vec<String> {
+    let mut removed = filter_backup(backup);
+    let n = mask_json(backup);
+    if n > 0 {
+        removed.push(format!("email addresses cut to their domain ({n} value{})", if n == 1 { "" } else { "s" }));
+    }
+    removed
 }
 
 /// Applies the safety filter to a full backup (the export_full_backup JSON) in place.
@@ -868,7 +971,7 @@ pub fn build_bundle_into(folder: &Path, version: &str, system: Value, req: Bundl
         for (p, rolled) in days.iter().take(keep) {
             for src in std::iter::once(p).chain(rolled.iter()) {
                 let fname = src.file_name().and_then(|n| n.to_str()).unwrap_or("log");
-                if let Err(e) = w.add_file(&format!("{}{fname}", part::LOGS_DIR), src) {
+                if let Err(e) = add_masked_log(&mut w, &format!("{}{fname}", part::LOGS_DIR), src) {
                     warnings.push(format!("Log file {fname} could not be added: {e}"));
                 }
             }
@@ -892,11 +995,14 @@ pub fn build_bundle_into(folder: &Path, version: &str, system: Value, req: Bundl
             w.add_file(part::SESSIONS, &sessions)?;
         }
 
-        let screen = serde_json::to_vec_pretty(&req.screen_part).unwrap_or_default();
+        let (screen, masked) = masked_screen_part(&req.screen_part);
         if screen.len() > SCREEN_PART_MAX {
             warnings.push("The screen record was too large and was left out.".into());
         } else if !req.screen_part.is_null() {
             w.add_bytes(part::SCREEN, &screen)?;
+            if masked > 0 {
+                removed.push(format!("screen record: email addresses cut to their domain ({masked} value{})", if masked == 1 { "" } else { "s" }));
+            }
         }
 
         let mut report_included = None;
@@ -915,7 +1021,7 @@ pub fn build_bundle_into(folder: &Path, version: &str, system: Value, req: Bundl
         if req.include_backup {
             match crate::export_full_backup().and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| e.to_string())) {
                 Ok(mut backup) => {
-                    removed.extend(filter_backup(&mut backup));
+                    removed.extend(filter_backup_for_bundle(&mut backup));
                     w.add_json(part::BACKUP, &backup)?;
                     backup_included = true;
                 }
@@ -1188,6 +1294,11 @@ mod support_viewer_tests {
     }
 
     #[test]
+    // Ignored (4 Dec 2026): this test opens the REAL database. get_connection() uses assets.db
+    // in the current folder, which for `cargo test --lib` is src-tauri, i.e. the developer's
+    // own src/desktop/src-tauri/assets.db, and it then deletes and re-inserts app_users.
+    // Do not run it there; it needs a temporary database before it can be enabled again.
+    #[ignore]
     fn only_active_administrators() {
         let conn = crate::get_connection().unwrap();
         conn.execute_batch(
@@ -1260,6 +1371,86 @@ mod bundle_builder_tests {
         assert_eq!(choose_log_days(&days, 1000), (2, 1));
         assert_eq!(choose_log_days(&days, 100), (1, 2)); // today is kept even when over budget
         assert_eq!(choose_log_days(&days, 10_000), (3, 0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn log_lines_keep_only_the_domain_of_addresses() {
+        assert_eq!(mask_addresses("to jess.b@sprint-ae.com and q_h+1@sprint-iq.com."), "to *@sprint-ae.com and *@sprint-iq.com.");
+        assert_eq!(mask_addresses("Tenant 2 refused to send as mms@sprint-hq.com (403)."), "Tenant 2 refused to send as *@sprint-hq.com (403).");
+        assert_eq!(mask_addresses(r#"{"error":"Not allowed: x@gmail.com. MMS only sends to sprint-ae.com"}"#), r#"{"error":"Not allowed: *@gmail.com. MMS only sends to sprint-ae.com"}"#);
+        // Already masked, domain only, or no domain: unchanged.
+        for s in ["*@sprint-ae.com", "to=sprint-ae.com x2", "@sprint-ae.com", "a@b", "user@localhost", "CALL {\"cmd\":\"get_outbox\"}", "¶ é @"] {
+            assert_eq!(mask_addresses(s), s);
+        }
+        assert_eq!(utc_text(0), "1970-01-01 00:00:00 UTC");
+    }
+
+    #[test]
+    fn bundle_log_copies_keep_only_the_domain_and_disk_files_are_unchanged() {
+        // Temporary folder only: no database, no real log folder.
+        let dir = std::env::temp_dir().join(format!("mms-masklog-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("mms-2026-11-30.log");
+        let old = "2026-11-30 08:00:00 UTC WARN EMAIL queue failed: to jess.b@sprint-ae.com\r\n\
+                   2026-11-30 12:00:00.123 ERROR [Outbox] Command send_admin_test_email: Not allowed: x.y@gmail.com.\r\n\
+                   2026-11-30 12:00:01.000 INFO [Outbox] STEP Opened Outbox ¶ café\r\n";
+        std::fs::write(&src, old).unwrap();
+        let before = std::fs::read(&src).unwrap();
+
+        let mut w = BundleWriter::new(std::io::Cursor::new(Vec::new()));
+        add_masked_log(&mut w, "logs/mms-2026-11-30.log", &src).unwrap();
+        let (out, _) = w.finish(BundleManifest::new("2026-12-04 10:00:00 UTC".into(), "0.9.0".into())).unwrap();
+        let mut r = crate::bundle::BundleReader::open(std::io::Cursor::new(out.into_inner())).unwrap();
+        let inside = r.read_text("logs/mms-2026-11-30.log").unwrap();
+
+        assert!(inside.contains("to *@sprint-ae.com") && inside.contains("Not allowed: *@gmail.com."), "{inside}");
+        assert!(!inside.contains("jess.b@") && !inside.contains("x.y@"));
+        assert!(inside.contains("STEP Opened Outbox ¶ café\r\n"), "other text and line endings kept");
+        assert_eq!(std::fs::read(&src).unwrap(), before, "the log file on disk must not change");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bundle_screen_and_backup_keep_only_the_domain() {
+        // Temporary folder only: the bundle file is written and read there; no database is opened.
+        let dir = std::env::temp_dir().join(format!("mms-maskparts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let screen = json!({ "errors": [
+            { "message": "Not allowed: x.y@gmail.com. MMS only sends to sprint-ae.com", "screen": "Outbox" },
+            { "message": "Line one\nsecond line names jess.b@sprint-ae.com", "context": "user=Jess" } ],
+            "steps": ["Opened Outbox"], "count": 2 });
+        let mut backup = json!({ "backup_type": "full_data", "tables": {
+            "app_users": { "columns": ["id", "name", "email", "password_hash"], "rows": [[1, "Jess", "jbritanico@sprint-ae.com", "x"]] },
+            "email_outbox": { "columns": ["id", "to_addresses", "would_have_gone_to"], "rows": [[7, "[\"qhse@sprint-iq.com\",\"a.b@sprint-pk.com\"]", "To: c@albinalisprint-ksa.com"]] } } });
+        let screen_before = screen.clone();
+
+        let (screen_bytes, masked) = masked_screen_part(&screen);
+        let removed = filter_backup_for_bundle(&mut backup);
+        let path = dir.join("test.mmsbundle");
+        let mut w = BundleWriter::new(std::fs::File::create(&path).unwrap());
+        w.add_bytes(part::SCREEN, &screen_bytes).unwrap();
+        w.add_json(part::BACKUP, &backup).unwrap();
+        w.finish(BundleManifest::new("2026-12-04 10:00:00 UTC".into(), "0.9.0".into())).unwrap();
+
+        let mut r = crate::bundle::BundleReader::open(std::fs::File::open(&path).unwrap()).unwrap();
+        let s = r.read_json(part::SCREEN).unwrap(); // still valid JSON after masking
+        let b = r.read_json(part::BACKUP).unwrap();
+        let all = format!("{s}{b}");
+        assert_eq!(masked, 2);
+        assert_eq!(s["errors"][0]["message"], "Not allowed: *@gmail.com. MMS only sends to sprint-ae.com");
+        assert_eq!(s["errors"][1]["message"], "Line one\nsecond line names *@sprint-ae.com");
+        assert_eq!(s["errors"][1]["context"], "user=Jess");
+        assert_eq!(s["count"], 2);
+        assert_eq!(b["tables"]["app_users"]["rows"][0][2], "*@sprint-ae.com");
+        assert_eq!(b["tables"]["app_users"]["rows"][0][3], Value::Null, "existing secret filter still applies");
+        assert_eq!(b["tables"]["email_outbox"]["rows"][0][1], "[\"*@sprint-iq.com\",\"*@sprint-pk.com\"]");
+        assert_eq!(b["tables"]["email_outbox"]["rows"][0][2], "To: *@albinalisprint-ksa.com");
+        for leaked in ["x.y@", "jess.b@", "jbritanico@", "qhse@", "a.b@", "c@albin"] {
+            assert!(!all.contains(leaked), "{leaked} leaked");
+        }
+        assert!(removed.iter().any(|x| x.contains("cut to their domain (3 values)")), "{removed:?}");
+        assert_eq!(screen, screen_before, "the screen's own record is not changed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
