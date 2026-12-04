@@ -1774,7 +1774,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Do not run unit above 50% pump rate. Agitator isolated and locked out.\", \"Abdulla Qais\", \"1796368645\"]]",
+          "detail": "[[\"Do not run unit above 50% pump rate. Agitator isolated and locked out.\", \"Abdulla Qais\", \"1796374073\"]]",
           "label": "note, informed-by and date saved",
           "outcome": "ok"
         }
@@ -1807,7 +1807,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Green\", \"Disantha Perera\", \"1796368645\"]]",
+          "detail": "[[\"Green\", \"Disantha Perera\", \"1796374073\"]]",
           "label": "repair Green with verifier and date",
           "outcome": "ok"
         },
@@ -1886,7 +1886,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Green\", \"Disantha Perera\", \"1796368645\"]]",
+          "detail": "[[\"Green\", \"Disantha Perera\", \"1796374073\"]]",
           "label": "verifier and date recorded",
           "outcome": "ok"
         },
@@ -2586,7 +2586,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Confirmed\", \"Disantha Perera\", \"1796368646\"]]",
+          "detail": "[[\"Confirmed\", \"Disantha Perera\", \"1796374075\"]]",
           "label": "Confirmed with name and date",
           "outcome": "ok"
         }
@@ -2622,7 +2622,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Kamil Shahzad\", \"1796368646\"]]",
+          "detail": "[[\"Kamil Shahzad\", \"1796374075\"]]",
           "label": "name and date recorded",
           "outcome": "ok"
         },
@@ -2879,7 +2879,7 @@
     {
       "checks": [
         {
-          "detail": "[[\"Suganya Rajendran\", \"1796368647\"]]",
+          "detail": "[[\"Suganya Rajendran\", \"1796374076\"]]",
           "label": "last editor and time recorded",
           "outcome": "ok"
         }
@@ -2933,7 +2933,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"2650\", \"Jan-Albert Victorino\", \"1796368647\"]]",
+          "detail": "[[\"2650\", \"Jan-Albert Victorino\", \"1796374076\"]]",
           "label": "amount, name and date",
           "outcome": "ok"
         },
@@ -3232,6 +3232,6 @@
     "rH6": 21,
     "rRight": 7
   },
-  "run_at_local": "2026-12-04 11:17:27",
+  "run_at_local": "2026-12-04 12:47:57",
   "test_database": "\\\\?\\C:\\Users\\JessBritanico\\Documents\\GitHub\\MMS-fresh\\e2e\\run\\rust\\assets.db"
 }

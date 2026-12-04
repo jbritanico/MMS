@@ -44,7 +44,7 @@ Out of scope, not attempted (brief section 1): 36, 37-39, 45, 47-50 and the admi
 
 ## Other things worth knowing
 
-1. **Backend matrix (item 40):** 93 Pass, 4 Fail, 7 UI only, compared with 97 Pass, 7 UI only on 7 Nov (run before the 33.5 fix, which only changes the key of the 8.5 email). None of the 4 is caused by email:
+1. **Backend matrix (item 40):** 93 Pass, 4 Fail, 7 UI only, compared with 97 Pass, 7 UI only on 7 Nov (re-run after the 33.5 fix: every case and check identical to the run before it). None of the 4 is caused by email:
    - S4 and G6: the Administrator now holds review / approval permissions. App change `40adcb8` (24 Nov, "Administrator full access (Tier 0)").
    - G3: the report header can no longer be edited after submit. App change `f974493` (23 Nov, FB-006).
    - S5: the Calendar days (CA) trigger shows 27, the days since the 7 Nov starting database was made; on 7 Nov the run was the same day.
