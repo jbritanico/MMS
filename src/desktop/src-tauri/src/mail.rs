@@ -1192,7 +1192,9 @@ pub fn compose_repair_assigned(conn: &rusqlite::Connection, rect_id: i64, actor:
     let line = report_line(f.report_id, &info);
     Some(Composed {
         event: "repair-assigned",
-        step: assigned_at,
+        // Assignment time plus the person, so a change of assignee within the same second
+        // is never taken for a repeat (checklist 33.5).
+        step: format!("{}:{}", assigned_at, assignee.map(|id| id.to_string()).unwrap_or_default()),
         to: assignee.and_then(|id| user_email(conn, id)).into_iter().collect(),
         cc: vec![],
         subject: format!("Repair assigned to you: MR-I report #{} ({})", f.report_id, if info.asset_code.is_empty() { "unit" } else { info.asset_code.as_str() }),

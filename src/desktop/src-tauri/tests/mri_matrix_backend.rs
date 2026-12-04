@@ -379,6 +379,8 @@ fn decide(id: i64, decision: &str, new_sev: Option<&str>, reviewer: &str, method
         provisional,
         next,
         ack,
+        // Added since (FB-013): picked rectifier user; None = no user picked, as before.
+        None,
     )
 }
 
@@ -389,8 +391,16 @@ fn rect_update(id: i64, tech: Option<&str>, parts: &str, date: Option<&str>, by:
         parts_status: parts.to_string(),
         repair_date: date.map(|s| s.to_string()),
         updated_by: Some(by.to_string()),
+        // Added since: awaited part and picked technician user (FB-013); None = as before.
+        awaited_part: None,
+        assigned_technician_user_id: None,
     })
 }
+
+// Added since (FB-022): verify now requires Action Taken, and checks it before the
+// function-test / repair-date rules, so every verify call passes a non-empty text to keep
+// each check testing the same rule as before.
+const ACTION_TAKEN: &str = "Repaired and function tested (test)";
 
 fn perms(uid: i64) -> Vec<String> {
     get_effective_permissions(uid).unwrap_or_default()
@@ -1157,11 +1167,11 @@ fn d7_equipment_limitations(t: &mut T) {
 fn d8_verify_rules(t: &mut T) {
     let id = rect_for(t, "r2", t.pump, "Breather");
     t.info("matrix parts status 'Received'", "the app offers Awaiting / Ordered / Available; 'Available' is used");
-    t.refused("verify without function test refused", verify_mri_fault_rectification(id, DIS.into(), false), "function test");
+    t.refused("verify without function test refused", verify_mri_fault_rectification(id, DIS.into(), false, Some(ACTION_TAKEN.into())), "function test");
     let _ = rect_update(id, Some("Ahmed Khan"), "Available", None, DIS);
-    t.refused("verify without repair date refused", verify_mri_fault_rectification(id, DIS.into(), true), "repair date");
+    t.refused("verify without repair date refused", verify_mri_fault_rectification(id, DIS.into(), true, Some(ACTION_TAKEN.into())), "repair date");
     let _ = rect_update(id, Some("Ahmed Khan"), "Available", Some(&t.today.clone()), DIS);
-    t.accepted("verify with repair date", verify_mri_fault_rectification(id, DIS.into(), true));
+    t.accepted("verify with repair date", verify_mri_fault_rectification(id, DIS.into(), true, Some(ACTION_TAKEN.into())));
     let r = qrows("SELECT tag_status, verified_by, verified_date FROM mri_fault_rectifications WHERE id = ?1", &[&id]);
     t.ok("repair Green with verifier and date", r.first().map_or(false, |r| r[0] == "Green" && r[1] == DIS && r[2] != "NULL"), format!("{:?}", r));
     t.eq("unit stays Yellow", tag(t.asset2), Some("Yellow".into()));
@@ -1170,7 +1180,7 @@ fn d8_verify_rules(t: &mut T) {
 fn d9_verify_second(t: &mut T) {
     let id = rect_for(t, "r2", t.pump, "Agitator");
     let _ = rect_update(id, Some("Ahmed Khan"), "Available", Some(&t.today.clone()), DIS);
-    t.accepted("verify Agitator", verify_mri_fault_rectification(id, DIS.into(), true));
+    t.accepted("verify Agitator", verify_mri_fault_rectification(id, DIS.into(), true, Some(ACTION_TAKEN.into())));
     t.eq("ASSET2 Green", tag(t.asset2), Some("Green".into()));
     t.eq("Green Tagged footer true", fval(t.rid("r2"), t.pump, "Green Tagged"), Some("true".into()));
 }
@@ -1189,7 +1199,7 @@ fn d11_close_planned_followup(t: &mut T) {
     let n0 = tag_hist_count(t.asset2);
     t.accepted("Update Plan", rect_update(id, Some("Ahmed Khan"), "Available", Some(&t.today.clone()), DIS));
     t.eq("tag stays Green after plan", tag(t.asset2), Some("Green".into()));
-    t.accepted("Verify & Close Follow-up", verify_mri_fault_rectification(id, DIS.into(), true));
+    t.accepted("Verify & Close Follow-up", verify_mri_fault_rectification(id, DIS.into(), true, Some(ACTION_TAKEN.into())));
     let r = qrows("SELECT tag_status, verified_by, verified_date FROM mri_fault_rectifications WHERE id = ?1", &[&id]);
     t.ok("verifier and date recorded", r.first().map_or(false, |r| r[0] == "Green" && r[1] == DIS && r[2] != "NULL"), format!("{:?}", r));
     t.ok("row leaves the queue", !get_pending_mri_fault_rectifications(t.u(DIS)).unwrap_or_default().iter().any(|x| x.id == id), "");
@@ -1371,7 +1381,7 @@ fn e10_repair_verify_asset2(t: &mut T) {
     t.accepted("assign Bilal Ahmed", rect_update(id, Some("Bilal Ahmed"), "Awaiting", None, DIS));
     t.eq("ASSET2 Yellow", tag(t.asset2), Some("Yellow".into()));
     let _ = rect_update(id, Some("Bilal Ahmed"), "Available", Some(&t.today.clone()), DIS);
-    t.accepted("verify", verify_mri_fault_rectification(id, DIS.into(), true));
+    t.accepted("verify", verify_mri_fault_rectification(id, DIS.into(), true, Some(ACTION_TAKEN.into())));
     t.eq("ASSET2 Green", tag(t.asset2), Some("Green".into()));
 }
 
@@ -1790,6 +1800,18 @@ fn mri_test_matrix_backend() {
     std::fs::copy(root.join("e2e/run/assets.start.db"), dir.join("assets.db")).expect("e2e/run/assets.start.db must exist (run prep_clean_db first)");
     assert_ne!(real.canonicalize().unwrap(), dir.join("assets.db").canonicalize().unwrap());
     std::env::set_current_dir(&dir).unwrap();
+    // Added since (email notifications, B15): workflow actions now queue emails. Put the test
+    // database in Mail mode "Dry run" before the first action so nothing can ever be sent.
+    // Test setup only; no check below is changed.
+    get_connection()
+        .unwrap()
+        .execute(
+            "INSERT INTO email_settings (key, value, updated_at) VALUES ('mail_mode', 'Dry run', datetime('now'))
+             ON CONFLICT(key) DO UPDATE SET value = 'Dry run'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(mail::current_mail_mode(&get_connection().unwrap()), "Dry run");
 
     let d = |m: &str| qs(&format!("SELECT date('now','localtime'{})", m), &[]).unwrap();
     let mut users = BTreeMap::new();
@@ -1965,5 +1987,16 @@ fn mri_test_matrix_backend() {
     let count = |s: &str| t.cases.iter().filter(|c| c.status == s).count();
     println!("\nPass {}  Fail {}  Blocked {}  UI only {}", count("Pass"), count("Fail"), count("Blocked"), count("UI only"));
     println!("Real assets.db unchanged: {}", unchanged);
+    // Added since (email notifications): nothing may have been sent or even attempted.
+    println!("Mail mode at end: {}", mail::current_mail_mode(&get_connection().unwrap()));
+    for r in qrows("SELECT status, mail_mode, COUNT(*), MAX(attempts) FROM email_outbox GROUP BY status, mail_mode", &[]) {
+        println!("Outbox: status {} / mode {}: {} row(s), max attempts {}", r[0], r[1], r[2], r[3]);
+    }
+    let not_dry = qrows("SELECT COUNT(*) FROM email_outbox WHERE status <> 'Dry run' OR attempts <> 0", &[])
+        .first()
+        .map(|r| r[0].clone())
+        .unwrap_or_else(|| "query failed".into());
+    println!("Outbox rows not 'Dry run' or with attempts: {}", not_dry);
     assert!(unchanged, "the real assets.db changed during the run");
+    assert_eq!(not_dry, "0", "an outbox row left Dry run or was attempted");
 }

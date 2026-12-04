@@ -25,7 +25,22 @@ fn prepare_clean_start_db() {
     assert_ne!(real.canonicalize().unwrap(), run.join("assets.db").canonicalize().unwrap());
     std::env::set_current_dir(&run).unwrap();
 
-    println!("{}", purge_mri_reports(MriReportPurgeFilter { asset_id: None, country: None, service_line: None, asset_type_id: None }).unwrap());
+    // Added since (FB-026): purging now needs the Administrator's user id and an approved MOC
+    // reference / approver. Test database only; the values are recorded in its deletion log.
+    let admin_id: i64 = get_connection()
+        .unwrap()
+        .query_row("SELECT id FROM app_users WHERE role = 'Administrator' AND COALESCE(active, 1) = 1 ORDER BY id LIMIT 1", [], |r| r.get(0))
+        .expect("an active Administrator in the test database");
+    println!(
+        "{}",
+        purge_mri_reports(
+            MriReportPurgeFilter { asset_id: None, country: None, service_line: None, asset_type_id: None },
+            admin_id,
+            "TEST-MOC-PREP-CLEAN-DB".to_string(),
+            "Test Country Manager".to_string(),
+        )
+        .unwrap()
+    );
     println!("{}", reset_trigger_running_values(None).unwrap());
     // The matrix picks Client "Test Client" from the dropdown, but the CLIENT lookup list has
     // no such value; add it (test database only) through the app's own command.

@@ -4,8 +4,8 @@
 |---|---|---|
 | S2 | Pass |  |
 | S3 | Pass |  |
-| S4 | Pass |  |
-| S5 | Pass |  |
+| S4 | Fail | FAIL: Administrator has no review / approval / closure / rectification permission holds: ["mri.endorse_report", "mri.approve", "mri.close_defect", "mri.acknowledge_critical", "mri.rectify", "mri.confirm_provisional", "mri.record_provisional", "mri.enter_cost", "mri.edit_after_submit"] |
+| S5 | Fail | FAIL: ASSET1 MR-II CA enabled 700/650 running 0 got Some((true, 700, 650, 27)), expected Some((true, 700, 650, 0))<br>FAIL: ASSET2 MR-II CA enabled 500/450 running 0 got Some((true, 500, 450, 27)), expected Some((true, 500, 450, 0)) |
 | S6 | Pass |  |
 | S7 | UI only |  |
 | A1 | Pass |  |
@@ -85,10 +85,10 @@
 | F9 | Pass |  |
 | G1 | Pass |  |
 | G2 | Pass |  |
-| G3 | Pass |  |
+| G3 | Fail | FAIL: Location edited refused: "The report details (header) can't be changed after the report is submitted." |
 | G4 | Pass |  |
 | G5 | Pass |  |
-| G6 | Pass |  |
+| G6 | Fail | FAIL: Administrator holds no review permission ["mri.approve", "mri.close_defect", "mri.confirm_provisional", "mri.endorse_report", "mri.enter_cost", "mri.record_provisional", "mri.rectify"] |
 | G7 | Pass |  |
 | H1 | Pass |  |
 | H2 | Pass |  |

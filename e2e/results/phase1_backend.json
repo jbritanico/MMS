@@ -139,9 +139,9 @@
           "outcome": "ok"
         },
         {
-          "detail": "holds: []",
+          "detail": "holds: [\"mri.endorse_report\", \"mri.approve\", \"mri.close_defect\", \"mri.acknowledge_critical\", \"mri.rectify\", \"mri.confirm_provisional\", \"mri.record_provisional\", \"mri.enter_cost\", \"mri.edit_after_submit\"]",
           "label": "Administrator has no review / approval / closure / rectification permission",
-          "outcome": "ok"
+          "outcome": "FAIL"
         },
         {
           "detail": "missing: []",
@@ -156,7 +156,7 @@
       ],
       "error": null,
       "id": "S4",
-      "status": "Pass",
+      "status": "Fail",
       "title": "Administrator and FSM permissions"
     },
     {
@@ -172,9 +172,9 @@
           "outcome": "ok"
         },
         {
-          "detail": "got Some((true, 700, 650, 0)), expected Some((true, 700, 650, 0))",
+          "detail": "got Some((true, 700, 650, 27)), expected Some((true, 700, 650, 0))",
           "label": "ASSET1 MR-II CA enabled 700/650 running 0",
-          "outcome": "ok"
+          "outcome": "FAIL"
         },
         {
           "detail": "got Some((true, 1000, 950, 0)), expected Some((true, 1000, 950, 0))",
@@ -187,9 +187,9 @@
           "outcome": "ok"
         },
         {
-          "detail": "got Some((true, 500, 450, 0)), expected Some((true, 500, 450, 0))",
+          "detail": "got Some((true, 500, 450, 27)), expected Some((true, 500, 450, 0))",
           "label": "ASSET2 MR-II CA enabled 500/450 running 0",
-          "outcome": "ok"
+          "outcome": "FAIL"
         },
         {
           "detail": "got Some((true, 400, 350, 0)), expected Some((true, 400, 350, 0))",
@@ -244,7 +244,7 @@
       ],
       "error": null,
       "id": "S5",
-      "status": "Pass",
+      "status": "Fail",
       "title": "Starting state of the two assets"
     },
     {
@@ -507,7 +507,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "got Some((Some(\"Fail\"), Some(\"Minor\"), Some(\"2026-11-07\"), \"Pending\", true, true)), expected Some((Some(\"Fail\"), Some(\"Minor\"), Some(\"2026-11-07\"), \"Pending\", true, true))",
+          "detail": "got Some((Some(\"Fail\"), Some(\"Minor\"), Some(\"2026-12-04\"), \"Pending\", true, true)), expected Some((Some(\"Fail\"), Some(\"Minor\"), Some(\"2026-12-04\"), \"Pending\", true, true))",
           "label": "Fail / Minor / today / Pending / issue / action kept",
           "outcome": "ok"
         },
@@ -691,12 +691,12 @@
     {
       "checks": [
         {
-          "detail": "got Some(\"2026-11-06\"), expected Some(\"2026-11-06\")",
+          "detail": "got Some(\"2026-12-03\"), expected Some(\"2026-12-03\")",
           "label": "Date Observed keeps yesterday",
           "outcome": "ok"
         },
         {
-          "detail": "got Some(\"2026-11-07\"), expected Some(\"2026-11-07\")",
+          "detail": "got Some(\"2026-12-04\"), expected Some(\"2026-12-04\")",
           "label": "Date Observed back to today",
           "outcome": "ok"
         },
@@ -813,7 +813,7 @@
     {
       "checks": [
         {
-          "detail": "Ok(\"Header value saved\") (rolled back). There is no backend lock on edits after submit: the lock is in the wizard (mri.edit_after_submit). Phase 2 checks the screen.",
+          "detail": "Err(\"The report details (header) can't be changed after the report is submitted.\") (rolled back). There is no backend lock on edits after submit: the lock is in the wizard (mri.edit_after_submit). Phase 2 checks the screen.",
           "label": "backend header write on a Submitted report",
           "outcome": "info"
         },
@@ -1051,12 +1051,12 @@
           "outcome": "ok"
         },
         {
-          "detail": "got Some(\"2026-11-06\"), expected Some(\"2026-11-06\")",
+          "detail": "got Some(\"2026-12-03\"), expected Some(\"2026-12-03\")",
           "label": "Actuators date observed = yesterday",
           "outcome": "ok"
         },
         {
-          "detail": "got Some(\"2026-11-05\"), expected Some(\"2026-11-05\")",
+          "detail": "got Some(\"2026-12-02\"), expected Some(\"2026-12-02\")",
           "label": "Brass Bushing date observed = two days ago",
           "outcome": "ok"
         }
@@ -1692,7 +1692,7 @@
     {
       "checks": [
         {
-          "detail": "{\"assigned_technician\":\"Ahmed Khan\",\"function_test_passed\":null,\"parts_status\":\"Awaiting\",\"repair_date\":null,\"tag_status\":\"Red\",\"verified_by\":null,\"verified_date\":null}",
+          "detail": "{\"action_taken\":null,\"assigned_technician\":\"Ahmed Khan\",\"function_test_passed\":null,\"parts_status\":\"Awaiting\",\"repair_date\":null,\"tag_status\":\"Red\",\"verified_by\":null,\"verified_date\":null}",
           "label": "flow Repair box carries technician and parts status",
           "outcome": "ok"
         }
@@ -1738,7 +1738,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "got Some((Some(\"Fail\"), Some(\"Moderate\"), \"Pending\", Some(\"2026-11-07\"))), expected Some((Some(\"Fail\"), Some(\"Moderate\"), \"Pending\", Some(\"2026-11-07\")))",
+          "detail": "got Some((Some(\"Fail\"), Some(\"Moderate\"), \"Pending\", Some(\"2026-12-04\"))), expected Some((Some(\"Fail\"), Some(\"Moderate\"), \"Pending\", Some(\"2026-12-04\")))",
           "label": "carried item defaults to Fail / Moderate / Pending / today",
           "outcome": "ok"
         }
@@ -1774,7 +1774,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Do not run unit above 50% pump rate. Agitator isolated and locked out.\", \"Abdulla Qais\", \"1794066716\"]]",
+          "detail": "[[\"Do not run unit above 50% pump rate. Agitator isolated and locked out.\", \"Abdulla Qais\", \"1796368645\"]]",
           "label": "note, informed-by and date saved",
           "outcome": "ok"
         }
@@ -1807,7 +1807,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Green\", \"Disantha Perera\", \"1794066716\"]]",
+          "detail": "[[\"Green\", \"Disantha Perera\", \"1796368645\"]]",
           "label": "repair Green with verifier and date",
           "outcome": "ok"
         },
@@ -1886,7 +1886,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Green\", \"Disantha Perera\", \"1794066716\"]]",
+          "detail": "[[\"Green\", \"Disantha Perera\", \"1796368645\"]]",
           "label": "verifier and date recorded",
           "outcome": "ok"
         },
@@ -2104,7 +2104,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "got 0, expected 0",
+          "detail": "got 27, expected 27",
           "label": "CA unchanged",
           "outcome": "ok"
         },
@@ -2586,7 +2586,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Confirmed\", \"Disantha Perera\", \"1794066717\"]]",
+          "detail": "[[\"Confirmed\", \"Disantha Perera\", \"1796368646\"]]",
           "label": "Confirmed with name and date",
           "outcome": "ok"
         }
@@ -2622,7 +2622,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"Kamil Shahzad\", \"1794066717\"]]",
+          "detail": "[[\"Kamil Shahzad\", \"1796368646\"]]",
           "label": "name and date recorded",
           "outcome": "ok"
         },
@@ -2708,7 +2708,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "got Some(\"2026-11-07\"), expected Some(\"2026-11-07\")",
+          "detail": "got Some(\"2026-12-04\"), expected Some(\"2026-12-04\")",
           "label": "Date Observed today",
           "outcome": "ok"
         },
@@ -2782,9 +2782,9 @@
           "outcome": "ok"
         },
         {
-          "detail": "\"Header value saved\"",
+          "detail": "refused: \"The report details (header) can't be changed after the report is submitted.\"",
           "label": "Location edited",
-          "outcome": "ok"
+          "outcome": "FAIL"
         },
         {
           "detail": "\"User override updated\"",
@@ -2804,7 +2804,7 @@
       ],
       "error": null,
       "id": "G3",
-      "status": "Pass",
+      "status": "Fail",
       "title": "Override: edit after submit"
     },
     {
@@ -2861,9 +2861,9 @@
     {
       "checks": [
         {
-          "detail": "[]",
+          "detail": "[\"mri.approve\", \"mri.close_defect\", \"mri.confirm_provisional\", \"mri.endorse_report\", \"mri.enter_cost\", \"mri.record_provisional\", \"mri.rectify\"]",
           "label": "Administrator holds no review permission",
-          "outcome": "ok"
+          "outcome": "FAIL"
         },
         {
           "detail": "",
@@ -2873,13 +2873,13 @@
       ],
       "error": null,
       "id": "G6",
-      "status": "Pass",
+      "status": "Fail",
       "title": "Administrator not a workflow actor"
     },
     {
       "checks": [
         {
-          "detail": "[[\"Suganya Rajendran\", \"1794066717\"]]",
+          "detail": "[[\"Suganya Rajendran\", \"1796368647\"]]",
           "label": "last editor and time recorded",
           "outcome": "ok"
         }
@@ -2933,7 +2933,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "[[\"2650\", \"Jan-Albert Victorino\", \"1794066717\"]]",
+          "detail": "[[\"2650\", \"Jan-Albert Victorino\", \"1796368647\"]]",
           "label": "amount, name and date",
           "outcome": "ok"
         },
@@ -3028,7 +3028,7 @@
     {
       "checks": [
         {
-          "detail": "[[\"mri1_audit_permissions\"]]",
+          "detail": "[[\"mri1_audit_permissions\"], [\"dashboard_permission_19\"], [\"dashboard_permissions_20_28\"], [\"dashboard_permissions_20_24_ops_coordinator\"], [\"dashboard_permissions\"], [\"role_regional_manager\"], [\"template_approval\"]]",
           "label": "mri1_audit_permissions present",
           "outcome": "ok"
         },
@@ -3043,7 +3043,7 @@
           "outcome": "ok"
         },
         {
-          "detail": "got [[\"Administrator\", \"admin.users.manage\"], [\"Administrator\", \"assets.create\"], [\"Administrator\", \"assets.delete\"], [\"Administrator\", \"assets.edit\"], [\"Administrator\", \"assets.view\"], [\"Administrator\", \"backups.export\"], [\"Administrator\", \"backups.import\"], [\"Administrator\", \"data_browser.edit\"], [\"Administrator\", \"data_browser.view\"], [\"Administrator\", \"data_purging.execute\"], [\"Administrator\", \"mri.submit\"], [\"Administrator\", \"mri_templates.delete\"], [\"Administrator\", \"mri_templates.edit\"], [\"Administrator\", \"mri_templates.view\"], [\"Administrator\", \"references.edit\"], [\"Administrator\", \"triggers.edit\"], [\"Data Miner View\", \"assets.view\"], [\"Data Miner View\", \"data_browser.view\"], [\"Data Miner View\", \"mri_templates.view\"], [\"Job Supervisor\", \"assets.view\"], [\"Job Supervisor\", \"data_browser.view\"], [\"Job Supervisor\", \"mri.edit_after_submit\"], [\"Job Supervisor\", \"mri.endorse_report\"], [\"Job Supervisor\", \"mri.record_provisional\"], [\"Job Supervisor\", \"mri.submit\"], [\"Job Supervisor\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"assets.create\"], [\"Maintenance Manager / FSM\", \"assets.delete\"], [\"Maintenance Manager / FSM\", \"assets.edit\"], [\"Maintenance Manager / FSM\", \"assets.view\"], [\"Maintenance Manager / FSM\", \"data_browser.view\"], [\"Maintenance Manager / FSM\", \"mri.acknowledge_critical\"], [\"Maintenance Manager / FSM\", \"mri.approve\"], [\"Maintenance Manager / FSM\", \"mri.close_defect\"], [\"Maintenance Manager / FSM\", \"mri.confirm_provisional\"], [\"Maintenance Manager / FSM\", \"mri.edit_after_submit\"], [\"Maintenance Manager / FSM\", \"mri.endorse_report\"], [\"Maintenance Manager / FSM\", \"mri.enter_cost\"], [\"Maintenance Manager / FSM\", \"mri.rectify\"], [\"Maintenance Manager / FSM\", \"mri.submit\"], [\"Maintenance Manager / FSM\", \"mri_templates.edit\"], [\"Maintenance Manager / FSM\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"triggers.edit\"], [\"Maintenance Supervisor\", \"assets.view\"], [\"Maintenance Supervisor\", \"data_browser.view\"], [\"Maintenance Supervisor\", \"mri.close_defect\"], [\"Maintenance Supervisor\", \"mri.confirm_provisional\"], [\"Maintenance Supervisor\", \"mri.edit_after_submit\"], [\"Maintenance Supervisor\", \"mri.endorse_report\"], [\"Maintenance Supervisor\", \"mri.enter_cost\"], [\"Maintenance Supervisor\", \"mri.rectify\"], [\"Maintenance Supervisor\", \"mri.submit\"], [\"Maintenance Supervisor\", \"mri_templates.view\"], [\"Operations Coordinator\", \"assets.view\"], [\"Operations Coordinator\", \"data_browser.view\"], [\"Operations Coordinator\", \"mri.close_defect\"], [\"Operations Coordinator\", \"mri.confirm_provisional\"], [\"Operations Coordinator\", \"mri.edit_after_submit\"], [\"Operations Coordinator\", \"mri.endorse_report\"], [\"Operations Coordinator\", \"mri.enter_cost\"], [\"Operations Coordinator\", \"mri.rectify\"], [\"Operations Coordinator\", \"mri.submit\"], [\"Operations Coordinator\", \"mri_templates.view\"], [\"Operator\", \"assets.view\"], [\"Operator\", \"data_browser.view\"], [\"Operator\", \"mri.submit\"], [\"Operator\", \"mri_templates.view\"]], expected [[\"Administrator\", \"admin.users.manage\"], [\"Administrator\", \"assets.create\"], [\"Administrator\", \"assets.delete\"], [\"Administrator\", \"assets.edit\"], [\"Administrator\", \"assets.view\"], [\"Administrator\", \"backups.export\"], [\"Administrator\", \"backups.import\"], [\"Administrator\", \"data_browser.edit\"], [\"Administrator\", \"data_browser.view\"], [\"Administrator\", \"data_purging.execute\"], [\"Administrator\", \"mri.submit\"], [\"Administrator\", \"mri_templates.delete\"], [\"Administrator\", \"mri_templates.edit\"], [\"Administrator\", \"mri_templates.view\"], [\"Administrator\", \"references.edit\"], [\"Administrator\", \"triggers.edit\"], [\"Data Miner View\", \"assets.view\"], [\"Data Miner View\", \"data_browser.view\"], [\"Data Miner View\", \"mri_templates.view\"], [\"Job Supervisor\", \"assets.view\"], [\"Job Supervisor\", \"data_browser.view\"], [\"Job Supervisor\", \"mri.edit_after_submit\"], [\"Job Supervisor\", \"mri.endorse_report\"], [\"Job Supervisor\", \"mri.record_provisional\"], [\"Job Supervisor\", \"mri.submit\"], [\"Job Supervisor\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"assets.create\"], [\"Maintenance Manager / FSM\", \"assets.delete\"], [\"Maintenance Manager / FSM\", \"assets.edit\"], [\"Maintenance Manager / FSM\", \"assets.view\"], [\"Maintenance Manager / FSM\", \"data_browser.view\"], [\"Maintenance Manager / FSM\", \"mri.acknowledge_critical\"], [\"Maintenance Manager / FSM\", \"mri.approve\"], [\"Maintenance Manager / FSM\", \"mri.close_defect\"], [\"Maintenance Manager / FSM\", \"mri.confirm_provisional\"], [\"Maintenance Manager / FSM\", \"mri.edit_after_submit\"], [\"Maintenance Manager / FSM\", \"mri.endorse_report\"], [\"Maintenance Manager / FSM\", \"mri.enter_cost\"], [\"Maintenance Manager / FSM\", \"mri.rectify\"], [\"Maintenance Manager / FSM\", \"mri.submit\"], [\"Maintenance Manager / FSM\", \"mri_templates.edit\"], [\"Maintenance Manager / FSM\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"triggers.edit\"], [\"Maintenance Supervisor\", \"assets.view\"], [\"Maintenance Supervisor\", \"data_browser.view\"], [\"Maintenance Supervisor\", \"mri.close_defect\"], [\"Maintenance Supervisor\", \"mri.confirm_provisional\"], [\"Maintenance Supervisor\", \"mri.edit_after_submit\"], [\"Maintenance Supervisor\", \"mri.endorse_report\"], [\"Maintenance Supervisor\", \"mri.enter_cost\"], [\"Maintenance Supervisor\", \"mri.rectify\"], [\"Maintenance Supervisor\", \"mri.submit\"], [\"Maintenance Supervisor\", \"mri_templates.view\"], [\"Operations Coordinator\", \"assets.view\"], [\"Operations Coordinator\", \"data_browser.view\"], [\"Operations Coordinator\", \"mri.close_defect\"], [\"Operations Coordinator\", \"mri.confirm_provisional\"], [\"Operations Coordinator\", \"mri.edit_after_submit\"], [\"Operations Coordinator\", \"mri.endorse_report\"], [\"Operations Coordinator\", \"mri.enter_cost\"], [\"Operations Coordinator\", \"mri.rectify\"], [\"Operations Coordinator\", \"mri.submit\"], [\"Operations Coordinator\", \"mri_templates.view\"], [\"Operator\", \"assets.view\"], [\"Operator\", \"data_browser.view\"], [\"Operator\", \"mri.submit\"], [\"Operator\", \"mri_templates.view\"]]",
+          "detail": "got [[\"Administrator\", \"admin.users.manage\"], [\"Administrator\", \"assets.create\"], [\"Administrator\", \"assets.delete\"], [\"Administrator\", \"assets.edit\"], [\"Administrator\", \"assets.view\"], [\"Administrator\", \"backups.export\"], [\"Administrator\", \"backups.import\"], [\"Administrator\", \"dash.1\"], [\"Administrator\", \"dash.10\"], [\"Administrator\", \"dash.11\"], [\"Administrator\", \"dash.12\"], [\"Administrator\", \"dash.13\"], [\"Administrator\", \"dash.14\"], [\"Administrator\", \"dash.15\"], [\"Administrator\", \"dash.16\"], [\"Administrator\", \"dash.17\"], [\"Administrator\", \"dash.18\"], [\"Administrator\", \"dash.19\"], [\"Administrator\", \"dash.2\"], [\"Administrator\", \"dash.20\"], [\"Administrator\", \"dash.21\"], [\"Administrator\", \"dash.22\"], [\"Administrator\", \"dash.23\"], [\"Administrator\", \"dash.24\"], [\"Administrator\", \"dash.25\"], [\"Administrator\", \"dash.26\"], [\"Administrator\", \"dash.27\"], [\"Administrator\", \"dash.28\"], [\"Administrator\", \"dash.3\"], [\"Administrator\", \"dash.4\"], [\"Administrator\", \"dash.5\"], [\"Administrator\", \"dash.6\"], [\"Administrator\", \"dash.7\"], [\"Administrator\", \"dash.8\"], [\"Administrator\", \"dash.9\"], [\"Administrator\", \"dash.history\"], [\"Administrator\", \"dash.overview\"], [\"Administrator\", \"dashboard.view\"], [\"Administrator\", \"data_browser.edit\"], [\"Administrator\", \"data_browser.view\"], [\"Administrator\", \"data_purging.execute\"], [\"Administrator\", \"email.send_manual\"], [\"Administrator\", \"mri.acknowledge_critical\"], [\"Administrator\", \"mri.approve\"], [\"Administrator\", \"mri.close_defect\"], [\"Administrator\", \"mri.confirm_provisional\"], [\"Administrator\", \"mri.edit_after_submit\"], [\"Administrator\", \"mri.endorse_report\"], [\"Administrator\", \"mri.enter_cost\"], [\"Administrator\", \"mri.record_provisional\"], [\"Administrator\", \"mri.rectify\"], [\"Administrator\", \"mri.submit\"], [\"Administrator\", \"mri_templates.approve\"], [\"Administrator\", \"mri_templates.delete\"], [\"Administrator\", \"mri_templates.edit\"], [\"Administrator\", \"mri_templates.endorse\"], [\"Administrator\", \"mri_templates.view\"], [\"Administrator\", \"references.edit\"], [\"Administrator\", \"triggers.edit\"], [\"Data Miner View\", \"assets.view\"], [\"Data Miner View\", \"dash.1\"], [\"Data Miner View\", \"dash.10\"], [\"Data Miner View\", \"dash.11\"], [\"Data Miner View\", \"dash.12\"], [\"Data Miner View\", \"dash.13\"], [\"Data Miner View\", \"dash.14\"], [\"Data Miner View\", \"dash.15\"], [\"Data Miner View\", \"dash.16\"], [\"Data Miner View\", \"dash.17\"], [\"Data Miner View\", \"dash.18\"], [\"Data Miner View\", \"dash.19\"], [\"Data Miner View\", \"dash.2\"], [\"Data Miner View\", \"dash.20\"], [\"Data Miner View\", \"dash.21\"], [\"Data Miner View\", \"dash.22\"], [\"Data Miner View\", \"dash.23\"], [\"Data Miner View\", \"dash.24\"], [\"Data Miner View\", \"dash.25\"], [\"Data Miner View\", \"dash.26\"], [\"Data Miner View\", \"dash.27\"], [\"Data Miner View\", \"dash.28\"], [\"Data Miner View\", \"dash.3\"], [\"Data Miner View\", \"dash.4\"], [\"Data Miner View\", \"dash.5\"], [\"Data Miner View\", \"dash.6\"], [\"Data Miner View\", \"dash.7\"], [\"Data Miner View\", \"dash.8\"], [\"Data Miner View\", \"dash.9\"], [\"Data Miner View\", \"dash.history\"], [\"Data Miner View\", \"dash.overview\"], [\"Data Miner View\", \"dashboard.view\"], [\"Data Miner View\", \"data_browser.view\"], [\"Data Miner View\", \"mri_templates.view\"], [\"Job Supervisor\", \"assets.view\"], [\"Job Supervisor\", \"dash.1\"], [\"Job Supervisor\", \"dash.10\"], [\"Job Supervisor\", \"dash.11\"], [\"Job Supervisor\", \"dash.12\"], [\"Job Supervisor\", \"dash.13\"], [\"Job Supervisor\", \"dash.14\"], [\"Job Supervisor\", \"dash.15\"], [\"Job Supervisor\", \"dash.16\"], [\"Job Supervisor\", \"dash.17\"], [\"Job Supervisor\", \"dash.18\"], [\"Job Supervisor\", \"dash.19\"], [\"Job Supervisor\", \"dash.2\"], [\"Job Supervisor\", \"dash.20\"], [\"Job Supervisor\", \"dash.21\"], [\"Job Supervisor\", \"dash.22\"], [\"Job Supervisor\", \"dash.23\"], [\"Job Supervisor\", \"dash.24\"], [\"Job Supervisor\", \"dash.3\"], [\"Job Supervisor\", \"dash.4\"], [\"Job Supervisor\", \"dash.5\"], [\"Job Supervisor\", \"dash.6\"], [\"Job Supervisor\", \"dash.7\"], [\"Job Supervisor\", \"dash.8\"], [\"Job Supervisor\", \"dash.9\"], [\"Job Supervisor\", \"dash.history\"], [\"Job Supervisor\", \"dash.overview\"], [\"Job Supervisor\", \"dashboard.view\"], [\"Job Supervisor\", \"data_browser.view\"], [\"Job Supervisor\", \"email.send_manual\"], [\"Job Supervisor\", \"mri.edit_after_submit\"], [\"Job Supervisor\", \"mri.endorse_report\"], [\"Job Supervisor\", \"mri.record_provisional\"], [\"Job Supervisor\", \"mri.submit\"], [\"Job Supervisor\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"assets.create\"], [\"Maintenance Manager / FSM\", \"assets.delete\"], [\"Maintenance Manager / FSM\", \"assets.edit\"], [\"Maintenance Manager / FSM\", \"assets.view\"], [\"Maintenance Manager / FSM\", \"dash.1\"], [\"Maintenance Manager / FSM\", \"dash.10\"], [\"Maintenance Manager / FSM\", \"dash.11\"], [\"Maintenance Manager / FSM\", \"dash.12\"], [\"Maintenance Manager / FSM\", \"dash.13\"], [\"Maintenance Manager / FSM\", \"dash.14\"], [\"Maintenance Manager / FSM\", \"dash.15\"], [\"Maintenance Manager / FSM\", \"dash.16\"], [\"Maintenance Manager / FSM\", \"dash.17\"], [\"Maintenance Manager / FSM\", \"dash.18\"], [\"Maintenance Manager / FSM\", \"dash.19\"], [\"Maintenance Manager / FSM\", \"dash.2\"], [\"Maintenance Manager / FSM\", \"dash.20\"], [\"Maintenance Manager / FSM\", \"dash.21\"], [\"Maintenance Manager / FSM\", \"dash.22\"], [\"Maintenance Manager / FSM\", \"dash.23\"], [\"Maintenance Manager / FSM\", \"dash.24\"], [\"Maintenance Manager / FSM\", \"dash.25\"], [\"Maintenance Manager / FSM\", \"dash.26\"], [\"Maintenance Manager / FSM\", \"dash.27\"], [\"Maintenance Manager / FSM\", \"dash.28\"], [\"Maintenance Manager / FSM\", \"dash.3\"], [\"Maintenance Manager / FSM\", \"dash.4\"], [\"Maintenance Manager / FSM\", \"dash.5\"], [\"Maintenance Manager / FSM\", \"dash.6\"], [\"Maintenance Manager / FSM\", \"dash.7\"], [\"Maintenance Manager / FSM\", \"dash.8\"], [\"Maintenance Manager / FSM\", \"dash.9\"], [\"Maintenance Manager / FSM\", \"dash.history\"], [\"Maintenance Manager / FSM\", \"dash.overview\"], [\"Maintenance Manager / FSM\", \"dashboard.view\"], [\"Maintenance Manager / FSM\", \"data_browser.view\"], [\"Maintenance Manager / FSM\", \"email.send_manual\"], [\"Maintenance Manager / FSM\", \"mri.acknowledge_critical\"], [\"Maintenance Manager / FSM\", \"mri.approve\"], [\"Maintenance Manager / FSM\", \"mri.close_defect\"], [\"Maintenance Manager / FSM\", \"mri.confirm_provisional\"], [\"Maintenance Manager / FSM\", \"mri.edit_after_submit\"], [\"Maintenance Manager / FSM\", \"mri.endorse_report\"], [\"Maintenance Manager / FSM\", \"mri.enter_cost\"], [\"Maintenance Manager / FSM\", \"mri.rectify\"], [\"Maintenance Manager / FSM\", \"mri.submit\"], [\"Maintenance Manager / FSM\", \"mri_templates.edit\"], [\"Maintenance Manager / FSM\", \"mri_templates.endorse\"], [\"Maintenance Manager / FSM\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"triggers.edit\"], [\"Maintenance Supervisor\", \"assets.view\"], [\"Maintenance Supervisor\", \"dash.1\"], [\"Maintenance Supervisor\", \"dash.10\"], [\"Maintenance Supervisor\", \"dash.11\"], [\"Maintenance Supervisor\", \"dash.12\"], [\"Maintenance Supervisor\", \"dash.13\"], [\"Maintenance Supervisor\", \"dash.14\"], [\"Maintenance Supervisor\", \"dash.15\"], [\"Maintenance Supervisor\", \"dash.16\"], [\"Maintenance Supervisor\", \"dash.17\"], [\"Maintenance Supervisor\", \"dash.18\"], [\"Maintenance Supervisor\", \"dash.19\"], [\"Maintenance Supervisor\", \"dash.2\"], [\"Maintenance Supervisor\", \"dash.20\"], [\"Maintenance Supervisor\", \"dash.21\"], [\"Maintenance Supervisor\", \"dash.22\"], [\"Maintenance Supervisor\", \"dash.23\"], [\"Maintenance Supervisor\", \"dash.24\"], [\"Maintenance Supervisor\", \"dash.3\"], [\"Maintenance Supervisor\", \"dash.4\"], [\"Maintenance Supervisor\", \"dash.5\"], [\"Maintenance Supervisor\", \"dash.6\"], [\"Maintenance Supervisor\", \"dash.7\"], [\"Maintenance Supervisor\", \"dash.8\"], [\"Maintenance Supervisor\", \"dash.9\"], [\"Maintenance Supervisor\", \"dash.history\"], [\"Maintenance Supervisor\", \"dash.overview\"], [\"Maintenance Supervisor\", \"dashboard.view\"], [\"Maintenance Supervisor\", \"data_browser.view\"], [\"Maintenance Supervisor\", \"email.send_manual\"], [\"Maintenance Supervisor\", \"mri.close_defect\"], [\"Maintenance Supervisor\", \"mri.confirm_provisional\"], [\"Maintenance Supervisor\", \"mri.edit_after_submit\"], [\"Maintenance Supervisor\", \"mri.endorse_report\"], [\"Maintenance Supervisor\", \"mri.enter_cost\"], [\"Maintenance Supervisor\", \"mri.rectify\"], [\"Maintenance Supervisor\", \"mri.submit\"], [\"Maintenance Supervisor\", \"mri_templates.edit\"], [\"Maintenance Supervisor\", \"mri_templates.view\"], [\"Operations Coordinator\", \"assets.view\"], [\"Operations Coordinator\", \"dash.1\"], [\"Operations Coordinator\", \"dash.10\"], [\"Operations Coordinator\", \"dash.11\"], [\"Operations Coordinator\", \"dash.12\"], [\"Operations Coordinator\", \"dash.13\"], [\"Operations Coordinator\", \"dash.14\"], [\"Operations Coordinator\", \"dash.15\"], [\"Operations Coordinator\", \"dash.16\"], [\"Operations Coordinator\", \"dash.17\"], [\"Operations Coordinator\", \"dash.18\"], [\"Operations Coordinator\", \"dash.19\"], [\"Operations Coordinator\", \"dash.2\"], [\"Operations Coordinator\", \"dash.20\"], [\"Operations Coordinator\", \"dash.21\"], [\"Operations Coordinator\", \"dash.22\"], [\"Operations Coordinator\", \"dash.23\"], [\"Operations Coordinator\", \"dash.24\"], [\"Operations Coordinator\", \"dash.3\"], [\"Operations Coordinator\", \"dash.4\"], [\"Operations Coordinator\", \"dash.5\"], [\"Operations Coordinator\", \"dash.6\"], [\"Operations Coordinator\", \"dash.7\"], [\"Operations Coordinator\", \"dash.8\"], [\"Operations Coordinator\", \"dash.9\"], [\"Operations Coordinator\", \"dash.history\"], [\"Operations Coordinator\", \"dash.overview\"], [\"Operations Coordinator\", \"dashboard.view\"], [\"Operations Coordinator\", \"data_browser.view\"], [\"Operations Coordinator\", \"email.send_manual\"], [\"Operations Coordinator\", \"mri.close_defect\"], [\"Operations Coordinator\", \"mri.confirm_provisional\"], [\"Operations Coordinator\", \"mri.edit_after_submit\"], [\"Operations Coordinator\", \"mri.endorse_report\"], [\"Operations Coordinator\", \"mri.enter_cost\"], [\"Operations Coordinator\", \"mri.rectify\"], [\"Operations Coordinator\", \"mri.submit\"], [\"Operations Coordinator\", \"mri_templates.view\"], [\"Operator\", \"assets.view\"], [\"Operator\", \"dash.1\"], [\"Operator\", \"dash.10\"], [\"Operator\", \"dash.11\"], [\"Operator\", \"dash.12\"], [\"Operator\", \"dash.13\"], [\"Operator\", \"dash.14\"], [\"Operator\", \"dash.15\"], [\"Operator\", \"dash.16\"], [\"Operator\", \"dash.17\"], [\"Operator\", \"dash.18\"], [\"Operator\", \"dash.19\"], [\"Operator\", \"dash.2\"], [\"Operator\", \"dash.3\"], [\"Operator\", \"dash.4\"], [\"Operator\", \"dash.5\"], [\"Operator\", \"dash.6\"], [\"Operator\", \"dash.7\"], [\"Operator\", \"dash.8\"], [\"Operator\", \"dash.9\"], [\"Operator\", \"dash.history\"], [\"Operator\", \"dash.overview\"], [\"Operator\", \"dashboard.view\"], [\"Operator\", \"data_browser.view\"], [\"Operator\", \"mri.submit\"], [\"Operator\", \"mri_templates.view\"], [\"Regional Maintenance Manager / RSDM\", \"assets.create\"], [\"Regional Maintenance Manager / RSDM\", \"assets.delete\"], [\"Regional Maintenance Manager / RSDM\", \"assets.edit\"], [\"Regional Maintenance Manager / RSDM\", \"assets.view\"], [\"Regional Maintenance Manager / RSDM\", \"dash.1\"], [\"Regional Maintenance Manager / RSDM\", \"dash.10\"], [\"Regional Maintenance Manager / RSDM\", \"dash.11\"], [\"Regional Maintenance Manager / RSDM\", \"dash.12\"], [\"Regional Maintenance Manager / RSDM\", \"dash.13\"], [\"Regional Maintenance Manager / RSDM\", \"dash.14\"], [\"Regional Maintenance Manager / RSDM\", \"dash.15\"], [\"Regional Maintenance Manager / RSDM\", \"dash.16\"], [\"Regional Maintenance Manager / RSDM\", \"dash.17\"], [\"Regional Maintenance Manager / RSDM\", \"dash.18\"], [\"Regional Maintenance Manager / RSDM\", \"dash.19\"], [\"Regional Maintenance Manager / RSDM\", \"dash.2\"], [\"Regional Maintenance Manager / RSDM\", \"dash.20\"], [\"Regional Maintenance Manager / RSDM\", \"dash.21\"], [\"Regional Maintenance Manager / RSDM\", \"dash.22\"], [\"Regional Maintenance Manager / RSDM\", \"dash.23\"], [\"Regional Maintenance Manager / RSDM\", \"dash.24\"], [\"Regional Maintenance Manager / RSDM\", \"dash.25\"], [\"Regional Maintenance Manager / RSDM\", \"dash.26\"], [\"Regional Maintenance Manager / RSDM\", \"dash.27\"], [\"Regional Maintenance Manager / RSDM\", \"dash.28\"], [\"Regional Maintenance Manager / RSDM\", \"dash.3\"], [\"Regional Maintenance Manager / RSDM\", \"dash.4\"], [\"Regional Maintenance Manager / RSDM\", \"dash.5\"], [\"Regional Maintenance Manager / RSDM\", \"dash.6\"], [\"Regional Maintenance Manager / RSDM\", \"dash.7\"], [\"Regional Maintenance Manager / RSDM\", \"dash.8\"], [\"Regional Maintenance Manager / RSDM\", \"dash.9\"], [\"Regional Maintenance Manager / RSDM\", \"dash.history\"], [\"Regional Maintenance Manager / RSDM\", \"dash.overview\"], [\"Regional Maintenance Manager / RSDM\", \"dashboard.view\"], [\"Regional Maintenance Manager / RSDM\", \"data_browser.view\"], [\"Regional Maintenance Manager / RSDM\", \"email.send_manual\"], [\"Regional Maintenance Manager / RSDM\", \"mri.acknowledge_critical\"], [\"Regional Maintenance Manager / RSDM\", \"mri.approve\"], [\"Regional Maintenance Manager / RSDM\", \"mri.close_defect\"], [\"Regional Maintenance Manager / RSDM\", \"mri.confirm_provisional\"], [\"Regional Maintenance Manager / RSDM\", \"mri.edit_after_submit\"], [\"Regional Maintenance Manager / RSDM\", \"mri.endorse_report\"], [\"Regional Maintenance Manager / RSDM\", \"mri.enter_cost\"], [\"Regional Maintenance Manager / RSDM\", \"mri.rectify\"], [\"Regional Maintenance Manager / RSDM\", \"mri.submit\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.approve\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.edit\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.endorse\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.view\"], [\"Regional Maintenance Manager / RSDM\", \"triggers.edit\"]], expected [[\"Administrator\", \"admin.users.manage\"], [\"Administrator\", \"assets.create\"], [\"Administrator\", \"assets.delete\"], [\"Administrator\", \"assets.edit\"], [\"Administrator\", \"assets.view\"], [\"Administrator\", \"backups.export\"], [\"Administrator\", \"backups.import\"], [\"Administrator\", \"dash.1\"], [\"Administrator\", \"dash.10\"], [\"Administrator\", \"dash.11\"], [\"Administrator\", \"dash.12\"], [\"Administrator\", \"dash.13\"], [\"Administrator\", \"dash.14\"], [\"Administrator\", \"dash.15\"], [\"Administrator\", \"dash.16\"], [\"Administrator\", \"dash.17\"], [\"Administrator\", \"dash.18\"], [\"Administrator\", \"dash.19\"], [\"Administrator\", \"dash.2\"], [\"Administrator\", \"dash.20\"], [\"Administrator\", \"dash.21\"], [\"Administrator\", \"dash.22\"], [\"Administrator\", \"dash.23\"], [\"Administrator\", \"dash.24\"], [\"Administrator\", \"dash.25\"], [\"Administrator\", \"dash.26\"], [\"Administrator\", \"dash.27\"], [\"Administrator\", \"dash.28\"], [\"Administrator\", \"dash.3\"], [\"Administrator\", \"dash.4\"], [\"Administrator\", \"dash.5\"], [\"Administrator\", \"dash.6\"], [\"Administrator\", \"dash.7\"], [\"Administrator\", \"dash.8\"], [\"Administrator\", \"dash.9\"], [\"Administrator\", \"dash.history\"], [\"Administrator\", \"dash.overview\"], [\"Administrator\", \"dashboard.view\"], [\"Administrator\", \"data_browser.edit\"], [\"Administrator\", \"data_browser.view\"], [\"Administrator\", \"data_purging.execute\"], [\"Administrator\", \"email.send_manual\"], [\"Administrator\", \"mri.acknowledge_critical\"], [\"Administrator\", \"mri.approve\"], [\"Administrator\", \"mri.close_defect\"], [\"Administrator\", \"mri.confirm_provisional\"], [\"Administrator\", \"mri.edit_after_submit\"], [\"Administrator\", \"mri.endorse_report\"], [\"Administrator\", \"mri.enter_cost\"], [\"Administrator\", \"mri.record_provisional\"], [\"Administrator\", \"mri.rectify\"], [\"Administrator\", \"mri.submit\"], [\"Administrator\", \"mri_templates.approve\"], [\"Administrator\", \"mri_templates.delete\"], [\"Administrator\", \"mri_templates.edit\"], [\"Administrator\", \"mri_templates.endorse\"], [\"Administrator\", \"mri_templates.view\"], [\"Administrator\", \"references.edit\"], [\"Administrator\", \"triggers.edit\"], [\"Data Miner View\", \"assets.view\"], [\"Data Miner View\", \"dash.1\"], [\"Data Miner View\", \"dash.10\"], [\"Data Miner View\", \"dash.11\"], [\"Data Miner View\", \"dash.12\"], [\"Data Miner View\", \"dash.13\"], [\"Data Miner View\", \"dash.14\"], [\"Data Miner View\", \"dash.15\"], [\"Data Miner View\", \"dash.16\"], [\"Data Miner View\", \"dash.17\"], [\"Data Miner View\", \"dash.18\"], [\"Data Miner View\", \"dash.19\"], [\"Data Miner View\", \"dash.2\"], [\"Data Miner View\", \"dash.20\"], [\"Data Miner View\", \"dash.21\"], [\"Data Miner View\", \"dash.22\"], [\"Data Miner View\", \"dash.23\"], [\"Data Miner View\", \"dash.24\"], [\"Data Miner View\", \"dash.25\"], [\"Data Miner View\", \"dash.26\"], [\"Data Miner View\", \"dash.27\"], [\"Data Miner View\", \"dash.28\"], [\"Data Miner View\", \"dash.3\"], [\"Data Miner View\", \"dash.4\"], [\"Data Miner View\", \"dash.5\"], [\"Data Miner View\", \"dash.6\"], [\"Data Miner View\", \"dash.7\"], [\"Data Miner View\", \"dash.8\"], [\"Data Miner View\", \"dash.9\"], [\"Data Miner View\", \"dash.history\"], [\"Data Miner View\", \"dash.overview\"], [\"Data Miner View\", \"dashboard.view\"], [\"Data Miner View\", \"data_browser.view\"], [\"Data Miner View\", \"mri_templates.view\"], [\"Job Supervisor\", \"assets.view\"], [\"Job Supervisor\", \"dash.1\"], [\"Job Supervisor\", \"dash.10\"], [\"Job Supervisor\", \"dash.11\"], [\"Job Supervisor\", \"dash.12\"], [\"Job Supervisor\", \"dash.13\"], [\"Job Supervisor\", \"dash.14\"], [\"Job Supervisor\", \"dash.15\"], [\"Job Supervisor\", \"dash.16\"], [\"Job Supervisor\", \"dash.17\"], [\"Job Supervisor\", \"dash.18\"], [\"Job Supervisor\", \"dash.19\"], [\"Job Supervisor\", \"dash.2\"], [\"Job Supervisor\", \"dash.20\"], [\"Job Supervisor\", \"dash.21\"], [\"Job Supervisor\", \"dash.22\"], [\"Job Supervisor\", \"dash.23\"], [\"Job Supervisor\", \"dash.24\"], [\"Job Supervisor\", \"dash.3\"], [\"Job Supervisor\", \"dash.4\"], [\"Job Supervisor\", \"dash.5\"], [\"Job Supervisor\", \"dash.6\"], [\"Job Supervisor\", \"dash.7\"], [\"Job Supervisor\", \"dash.8\"], [\"Job Supervisor\", \"dash.9\"], [\"Job Supervisor\", \"dash.history\"], [\"Job Supervisor\", \"dash.overview\"], [\"Job Supervisor\", \"dashboard.view\"], [\"Job Supervisor\", \"data_browser.view\"], [\"Job Supervisor\", \"email.send_manual\"], [\"Job Supervisor\", \"mri.edit_after_submit\"], [\"Job Supervisor\", \"mri.endorse_report\"], [\"Job Supervisor\", \"mri.record_provisional\"], [\"Job Supervisor\", \"mri.submit\"], [\"Job Supervisor\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"assets.create\"], [\"Maintenance Manager / FSM\", \"assets.delete\"], [\"Maintenance Manager / FSM\", \"assets.edit\"], [\"Maintenance Manager / FSM\", \"assets.view\"], [\"Maintenance Manager / FSM\", \"dash.1\"], [\"Maintenance Manager / FSM\", \"dash.10\"], [\"Maintenance Manager / FSM\", \"dash.11\"], [\"Maintenance Manager / FSM\", \"dash.12\"], [\"Maintenance Manager / FSM\", \"dash.13\"], [\"Maintenance Manager / FSM\", \"dash.14\"], [\"Maintenance Manager / FSM\", \"dash.15\"], [\"Maintenance Manager / FSM\", \"dash.16\"], [\"Maintenance Manager / FSM\", \"dash.17\"], [\"Maintenance Manager / FSM\", \"dash.18\"], [\"Maintenance Manager / FSM\", \"dash.19\"], [\"Maintenance Manager / FSM\", \"dash.2\"], [\"Maintenance Manager / FSM\", \"dash.20\"], [\"Maintenance Manager / FSM\", \"dash.21\"], [\"Maintenance Manager / FSM\", \"dash.22\"], [\"Maintenance Manager / FSM\", \"dash.23\"], [\"Maintenance Manager / FSM\", \"dash.24\"], [\"Maintenance Manager / FSM\", \"dash.25\"], [\"Maintenance Manager / FSM\", \"dash.26\"], [\"Maintenance Manager / FSM\", \"dash.27\"], [\"Maintenance Manager / FSM\", \"dash.28\"], [\"Maintenance Manager / FSM\", \"dash.3\"], [\"Maintenance Manager / FSM\", \"dash.4\"], [\"Maintenance Manager / FSM\", \"dash.5\"], [\"Maintenance Manager / FSM\", \"dash.6\"], [\"Maintenance Manager / FSM\", \"dash.7\"], [\"Maintenance Manager / FSM\", \"dash.8\"], [\"Maintenance Manager / FSM\", \"dash.9\"], [\"Maintenance Manager / FSM\", \"dash.history\"], [\"Maintenance Manager / FSM\", \"dash.overview\"], [\"Maintenance Manager / FSM\", \"dashboard.view\"], [\"Maintenance Manager / FSM\", \"data_browser.view\"], [\"Maintenance Manager / FSM\", \"email.send_manual\"], [\"Maintenance Manager / FSM\", \"mri.acknowledge_critical\"], [\"Maintenance Manager / FSM\", \"mri.approve\"], [\"Maintenance Manager / FSM\", \"mri.close_defect\"], [\"Maintenance Manager / FSM\", \"mri.confirm_provisional\"], [\"Maintenance Manager / FSM\", \"mri.edit_after_submit\"], [\"Maintenance Manager / FSM\", \"mri.endorse_report\"], [\"Maintenance Manager / FSM\", \"mri.enter_cost\"], [\"Maintenance Manager / FSM\", \"mri.rectify\"], [\"Maintenance Manager / FSM\", \"mri.submit\"], [\"Maintenance Manager / FSM\", \"mri_templates.edit\"], [\"Maintenance Manager / FSM\", \"mri_templates.endorse\"], [\"Maintenance Manager / FSM\", \"mri_templates.view\"], [\"Maintenance Manager / FSM\", \"triggers.edit\"], [\"Maintenance Supervisor\", \"assets.view\"], [\"Maintenance Supervisor\", \"dash.1\"], [\"Maintenance Supervisor\", \"dash.10\"], [\"Maintenance Supervisor\", \"dash.11\"], [\"Maintenance Supervisor\", \"dash.12\"], [\"Maintenance Supervisor\", \"dash.13\"], [\"Maintenance Supervisor\", \"dash.14\"], [\"Maintenance Supervisor\", \"dash.15\"], [\"Maintenance Supervisor\", \"dash.16\"], [\"Maintenance Supervisor\", \"dash.17\"], [\"Maintenance Supervisor\", \"dash.18\"], [\"Maintenance Supervisor\", \"dash.19\"], [\"Maintenance Supervisor\", \"dash.2\"], [\"Maintenance Supervisor\", \"dash.20\"], [\"Maintenance Supervisor\", \"dash.21\"], [\"Maintenance Supervisor\", \"dash.22\"], [\"Maintenance Supervisor\", \"dash.23\"], [\"Maintenance Supervisor\", \"dash.24\"], [\"Maintenance Supervisor\", \"dash.3\"], [\"Maintenance Supervisor\", \"dash.4\"], [\"Maintenance Supervisor\", \"dash.5\"], [\"Maintenance Supervisor\", \"dash.6\"], [\"Maintenance Supervisor\", \"dash.7\"], [\"Maintenance Supervisor\", \"dash.8\"], [\"Maintenance Supervisor\", \"dash.9\"], [\"Maintenance Supervisor\", \"dash.history\"], [\"Maintenance Supervisor\", \"dash.overview\"], [\"Maintenance Supervisor\", \"dashboard.view\"], [\"Maintenance Supervisor\", \"data_browser.view\"], [\"Maintenance Supervisor\", \"email.send_manual\"], [\"Maintenance Supervisor\", \"mri.close_defect\"], [\"Maintenance Supervisor\", \"mri.confirm_provisional\"], [\"Maintenance Supervisor\", \"mri.edit_after_submit\"], [\"Maintenance Supervisor\", \"mri.endorse_report\"], [\"Maintenance Supervisor\", \"mri.enter_cost\"], [\"Maintenance Supervisor\", \"mri.rectify\"], [\"Maintenance Supervisor\", \"mri.submit\"], [\"Maintenance Supervisor\", \"mri_templates.edit\"], [\"Maintenance Supervisor\", \"mri_templates.view\"], [\"Operations Coordinator\", \"assets.view\"], [\"Operations Coordinator\", \"dash.1\"], [\"Operations Coordinator\", \"dash.10\"], [\"Operations Coordinator\", \"dash.11\"], [\"Operations Coordinator\", \"dash.12\"], [\"Operations Coordinator\", \"dash.13\"], [\"Operations Coordinator\", \"dash.14\"], [\"Operations Coordinator\", \"dash.15\"], [\"Operations Coordinator\", \"dash.16\"], [\"Operations Coordinator\", \"dash.17\"], [\"Operations Coordinator\", \"dash.18\"], [\"Operations Coordinator\", \"dash.19\"], [\"Operations Coordinator\", \"dash.2\"], [\"Operations Coordinator\", \"dash.20\"], [\"Operations Coordinator\", \"dash.21\"], [\"Operations Coordinator\", \"dash.22\"], [\"Operations Coordinator\", \"dash.23\"], [\"Operations Coordinator\", \"dash.24\"], [\"Operations Coordinator\", \"dash.3\"], [\"Operations Coordinator\", \"dash.4\"], [\"Operations Coordinator\", \"dash.5\"], [\"Operations Coordinator\", \"dash.6\"], [\"Operations Coordinator\", \"dash.7\"], [\"Operations Coordinator\", \"dash.8\"], [\"Operations Coordinator\", \"dash.9\"], [\"Operations Coordinator\", \"dash.history\"], [\"Operations Coordinator\", \"dash.overview\"], [\"Operations Coordinator\", \"dashboard.view\"], [\"Operations Coordinator\", \"data_browser.view\"], [\"Operations Coordinator\", \"email.send_manual\"], [\"Operations Coordinator\", \"mri.close_defect\"], [\"Operations Coordinator\", \"mri.confirm_provisional\"], [\"Operations Coordinator\", \"mri.edit_after_submit\"], [\"Operations Coordinator\", \"mri.endorse_report\"], [\"Operations Coordinator\", \"mri.enter_cost\"], [\"Operations Coordinator\", \"mri.rectify\"], [\"Operations Coordinator\", \"mri.submit\"], [\"Operations Coordinator\", \"mri_templates.view\"], [\"Operator\", \"assets.view\"], [\"Operator\", \"dash.1\"], [\"Operator\", \"dash.10\"], [\"Operator\", \"dash.11\"], [\"Operator\", \"dash.12\"], [\"Operator\", \"dash.13\"], [\"Operator\", \"dash.14\"], [\"Operator\", \"dash.15\"], [\"Operator\", \"dash.16\"], [\"Operator\", \"dash.17\"], [\"Operator\", \"dash.18\"], [\"Operator\", \"dash.19\"], [\"Operator\", \"dash.2\"], [\"Operator\", \"dash.3\"], [\"Operator\", \"dash.4\"], [\"Operator\", \"dash.5\"], [\"Operator\", \"dash.6\"], [\"Operator\", \"dash.7\"], [\"Operator\", \"dash.8\"], [\"Operator\", \"dash.9\"], [\"Operator\", \"dash.history\"], [\"Operator\", \"dash.overview\"], [\"Operator\", \"dashboard.view\"], [\"Operator\", \"data_browser.view\"], [\"Operator\", \"mri.submit\"], [\"Operator\", \"mri_templates.view\"], [\"Regional Maintenance Manager / RSDM\", \"assets.create\"], [\"Regional Maintenance Manager / RSDM\", \"assets.delete\"], [\"Regional Maintenance Manager / RSDM\", \"assets.edit\"], [\"Regional Maintenance Manager / RSDM\", \"assets.view\"], [\"Regional Maintenance Manager / RSDM\", \"dash.1\"], [\"Regional Maintenance Manager / RSDM\", \"dash.10\"], [\"Regional Maintenance Manager / RSDM\", \"dash.11\"], [\"Regional Maintenance Manager / RSDM\", \"dash.12\"], [\"Regional Maintenance Manager / RSDM\", \"dash.13\"], [\"Regional Maintenance Manager / RSDM\", \"dash.14\"], [\"Regional Maintenance Manager / RSDM\", \"dash.15\"], [\"Regional Maintenance Manager / RSDM\", \"dash.16\"], [\"Regional Maintenance Manager / RSDM\", \"dash.17\"], [\"Regional Maintenance Manager / RSDM\", \"dash.18\"], [\"Regional Maintenance Manager / RSDM\", \"dash.19\"], [\"Regional Maintenance Manager / RSDM\", \"dash.2\"], [\"Regional Maintenance Manager / RSDM\", \"dash.20\"], [\"Regional Maintenance Manager / RSDM\", \"dash.21\"], [\"Regional Maintenance Manager / RSDM\", \"dash.22\"], [\"Regional Maintenance Manager / RSDM\", \"dash.23\"], [\"Regional Maintenance Manager / RSDM\", \"dash.24\"], [\"Regional Maintenance Manager / RSDM\", \"dash.25\"], [\"Regional Maintenance Manager / RSDM\", \"dash.26\"], [\"Regional Maintenance Manager / RSDM\", \"dash.27\"], [\"Regional Maintenance Manager / RSDM\", \"dash.28\"], [\"Regional Maintenance Manager / RSDM\", \"dash.3\"], [\"Regional Maintenance Manager / RSDM\", \"dash.4\"], [\"Regional Maintenance Manager / RSDM\", \"dash.5\"], [\"Regional Maintenance Manager / RSDM\", \"dash.6\"], [\"Regional Maintenance Manager / RSDM\", \"dash.7\"], [\"Regional Maintenance Manager / RSDM\", \"dash.8\"], [\"Regional Maintenance Manager / RSDM\", \"dash.9\"], [\"Regional Maintenance Manager / RSDM\", \"dash.history\"], [\"Regional Maintenance Manager / RSDM\", \"dash.overview\"], [\"Regional Maintenance Manager / RSDM\", \"dashboard.view\"], [\"Regional Maintenance Manager / RSDM\", \"data_browser.view\"], [\"Regional Maintenance Manager / RSDM\", \"email.send_manual\"], [\"Regional Maintenance Manager / RSDM\", \"mri.acknowledge_critical\"], [\"Regional Maintenance Manager / RSDM\", \"mri.approve\"], [\"Regional Maintenance Manager / RSDM\", \"mri.close_defect\"], [\"Regional Maintenance Manager / RSDM\", \"mri.confirm_provisional\"], [\"Regional Maintenance Manager / RSDM\", \"mri.edit_after_submit\"], [\"Regional Maintenance Manager / RSDM\", \"mri.endorse_report\"], [\"Regional Maintenance Manager / RSDM\", \"mri.enter_cost\"], [\"Regional Maintenance Manager / RSDM\", \"mri.rectify\"], [\"Regional Maintenance Manager / RSDM\", \"mri.submit\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.approve\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.edit\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.endorse\"], [\"Regional Maintenance Manager / RSDM\", \"mri_templates.view\"], [\"Regional Maintenance Manager / RSDM\", \"triggers.edit\"]]",
           "label": "roles unchanged after two relaunches",
           "outcome": "ok"
         }
@@ -3213,7 +3213,7 @@
       "title": "Country access limits the flows"
     }
   ],
-  "real_db_size": 11829248,
+  "real_db_size": 18223104,
   "real_db_unchanged": true,
   "report_ids": {
     "r1": 6,
@@ -3232,6 +3232,6 @@
     "rH6": 21,
     "rRight": 7
   },
-  "run_at_local": "2026-11-07 19:51:57",
+  "run_at_local": "2026-12-04 11:17:27",
   "test_database": "\\\\?\\C:\\Users\\JessBritanico\\Documents\\GitHub\\MMS-fresh\\e2e\\run\\rust\\assets.db"
 }
